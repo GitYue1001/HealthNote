@@ -51,13 +51,15 @@ import com.yue.health.core.design.OpticsBlue
  * 眼镜主页（方案 §4.2 / §6）：
  * 墨色「当前佩戴」主卡（左右眼两栏大号度数 + 散光 / 轴位，底部瞳距 · 折射率 · 重量 · 配镜日期，右上编辑）；
  * 未设当前且有眼镜时展示最新一副并标注「未设为当前」；
- * 「全部眼镜」列表（当前标签、设为当前、删除二次确认）；最近验光入口；底部「＋ 新增眼镜」「验光记录」。
+ * 「全部眼镜」列表（当前标签、设为当前、删除二次确认）；最近验光入口；
+ * 底部「＋ 新增眼镜」「＋ 新增验光」（无需进验光记录列表即可直接新增）「验光记录」。
  */
 @Composable
 fun OpticsScreen(
     onOpenSettings: () -> Unit,
     onOpenGlassesEdit: (Long) -> Unit,
     onAddGlasses: () -> Unit,
+    onAddExam: () -> Unit,
     onOpenExams: () -> Unit,
     vm: OpticsViewModel = viewModel()
 ) {
@@ -246,11 +248,21 @@ fun OpticsScreen(
             }
 
             Spacer(Modifier.height(20.dp))
-            InkPillButton(
-                text = "＋ 新增眼镜",
-                onClick = onAddGlasses,
-                modifier = Modifier.fillMaxWidth()
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                InkPillButton(
+                    text = "＋ 新增眼镜",
+                    onClick = onAddGlasses,
+                    modifier = Modifier.weight(1f)
+                )
+                InkPillButton(
+                    text = "＋ 新增验光",
+                    onClick = onAddExam,
+                    modifier = Modifier.weight(1f)
+                )
+            }
             Spacer(Modifier.height(10.dp))
             OutlinedButton(
                 onClick = onOpenExams,

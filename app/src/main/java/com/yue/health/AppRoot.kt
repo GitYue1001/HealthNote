@@ -243,6 +243,9 @@ fun AppRoot(openCycleTabSignal: Int = 0) {
                         onAddGlasses = {
                             navController.navigate("optics/glasses/edit?glassesId=0&examId=0") { launchSingleTop = true }
                         },
+                        onAddExam = {
+                            navController.navigate("optics/exams/edit?examId=0") { launchSingleTop = true }
+                        },
                         onOpenExams = { navController.navigate(ROUTE_OPTICS_EXAMS) { launchSingleTop = true } }
                     )
                 }

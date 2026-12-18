@@ -53,7 +53,7 @@ app/src/main/java/com/yue/health/
     OpticsModels.kt             EyeRx / RefractionExam / Glasses、球镜/柱镜/轴位/瞳距/重量/折射率校验、正柱镜→负柱镜换算、格式化、步进函数
     OpticsRepository.kt / OpticsViewModel.kt   验光与眼镜增删改查；同事务保证仅一副当前佩戴；删验光记录时眼镜保留并置空来源
     OpticsComponents.kt         OpticsTopBar、StepField（± 步进 + 手输）、PlainField、EyeRxCard、RefractiveIndexPicker
-    OpticsScreen.kt             眼镜主页：墨色当前佩戴主卡（左右眼大度数与散光/轴位、瞳距/折射率/重量/配镜日期）、最近验光入口、全部眼镜（当前标签/设为当前/删除）、新增眼镜与验光记录入口
+    OpticsScreen.kt             眼镜主页：墨色当前佩戴主卡（左右眼大度数与散光/轴位、瞳距/折射率/重量/配镜日期）、最近验光入口、全部眼镜（当前标签/设为当前/删除）、底部新增眼镜/新增验光（直接进验光编辑，无需先进列表）/验光记录入口
     GlassesEditScreen.kt        眼镜编辑：从验光记录带入（只回填度数/瞳距）、折射率预设+其他、重量、镜架信息、设为当前开关
     ExamListScreen.kt           验光记录列表：日期倒序、左右眼明细、瞳距/机构、编辑、删除（二次确认）
     ExamEditScreen.kt           验光编辑：日期（不晚于今天）、左右眼三组数值、双眼/单眼瞳距、机构/验光师/备注；新增保存后询问是否据此新建眼镜
