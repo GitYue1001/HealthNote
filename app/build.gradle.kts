@@ -6,6 +6,9 @@ plugins {
     id("com.google.devtools.ksp")
 }
 
+/** 版本号唯一来源：每次交付 versionCode +1，versionName 按 SemVer 递增。 */
+val appVersionName = "1.0.1"
+
 android {
     namespace = "com.yue.health"
 
@@ -16,8 +19,8 @@ android {
         applicationId = "com.yue.health"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = appVersionName
     }
 
     signingConfigs {
@@ -60,6 +63,19 @@ android {
 
     packaging {
         resources.excludes += setOf("/META-INF/{AL2.0,LGPL2.1}")
+    }
+}
+
+// APK 统一命名为 HealthNote-<versionName>-android[-debug].apk，版本号自动取 appVersionName。
+androidComponents {
+    onVariants { variant ->
+        val suffix = if (variant.buildType == "release") "" else "-debug"
+        variant.outputs.forEach { output ->
+            @Suppress("UNCHECKED_CAST")
+            (output as com.android.build.api.variant.impl.VariantOutputImpl).outputFileName.set(
+                "HealthNote-$appVersionName-android$suffix.apk"
+            )
+        }
     }
 }
 

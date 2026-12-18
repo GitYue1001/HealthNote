@@ -1,8 +1,8 @@
 # 健康手记（HealthNote）
 
-纯本地、无账号、无网络权限的个人健康记录 App。需求与设计以 [`docs/健康管理App-需求与实现方案.md`](docs/健康管理App-需求与实现方案.md) 为准。
+纯本地、无账号、无网络权限的个人健康记录 App。需求与设计以 [`docs/健康管理App-需求与实现方案.md`](docs/健康管理App-需求与实现方案.md) 为准；交付与协作约定以 [`docs/CONVENTIONS.md`](docs/CONVENTIONS.md) 为准，版本记录见 [`CHANGELOG.md`](CHANGELOG.md)。
 
-- 包名：`com.yue.health`　应用名：健康手记
+- 包名：`com.yue.health`　应用名：健康手记　当前版本：1.0.1（versionCode 2）
 - 技术栈：Kotlin 2.4.21 / Jetpack Compose Material 3 / Navigation Compose / Room 2.8.5（KSP）/ DataStore Preferences
 - AGP 9.5.3 + Gradle 9.9.3，minSdk 26 / targetSdk 37 / compileSdk 37.1
 - Manifest 不申请 `INTERNET` 权限：所有数据只在本机
@@ -18,9 +18,22 @@ export PATH="$JAVA_HOME/bin:$PATH"
 ./gradlew :app:testDebugUnitTest
 ```
 
-APK 输出：
-- 实机测试 / 分发：`app/build/outputs/apk/release/app-release.apk`（R8 混淆 + 资源压缩，约 1.9MB；用本机 `~/.android/debug.keystore` 签名，可直接覆盖安装 debug 包且保留数据）。
-- 开发调试：`app/build/outputs/apk/debug/app-debug.apk`（约 22MB，未混淆、含 Compose 调试工具，仅用于模拟器/开发）。
+APK 按版本号自动命名（版本号唯一来源 `app/build.gradle.kts` 的 `appVersionName`）：
+- 实机测试 / 分发：`app/build/outputs/apk/release/HealthNote-<versionName>-android.apk`（当前 `HealthNote-1.0.1-android.apk`；R8 混淆 + 资源压缩，约 1.9MB；用本机 `~/.android/debug.keystore` 签名，可直接覆盖安装 debug 包且保留数据）。
+- 开发调试：`app/build/outputs/apk/debug/HealthNote-<versionName>-android-debug.apk`（约 22MB，未混淆、含 Compose 调试工具，仅用于模拟器/开发）。
+
+每次交付 `versionCode` +1，`versionName` 按 SemVer 递增并同步 `CHANGELOG.md`；当前 87 条 JVM 单测基线只增不减。完整流程见 [`docs/CONVENTIONS.md`](docs/CONVENTIONS.md)。
+
+## 交付与协作约定（摘要）
+
+完整内容见 [`docs/CONVENTIONS.md`](docs/CONVENTIONS.md)：
+
+- **四步闭环**：先出方案 + 最终效果 → 确认后改代码 → 改完构建/单测/模拟器验证并交 APK，不主动提交 → 用户说「提交」才 commit、说「推送」才 push。
+- **每次改动提供 release APK**（无改动给最新版）；APK 带版本号命名。
+- **单测只增不减**（基线 87 条），纯函数改动必须补 JVM 单测。
+- **模拟器写数据前备份、验后还原**（`db-backups/`，md5 核对），不清除测试数据；adb 固定 `-s emulator-5554`；截图用 `screencap + pull`。
+- **一个需求一个提交**，提交前跑通 `:app:testDebugUnitTest :app:assembleRelease`，提交信息中文。
+- **文档同批同步**：README、方案文档（`docs/` 与上级目录两份）、`preview/`、`CHANGELOG.md`、开发日志。
 
 ## 目录
 
