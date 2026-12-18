@@ -56,7 +56,6 @@ import com.yue.health.core.design.BodyTeal
 import com.yue.health.core.design.HealthCard
 import com.yue.health.core.design.OpticsBlue
 import com.yue.health.core.design.PeriodPink
-import com.yue.health.feature.band.BandScreen
 import com.yue.health.feature.body.BodyFieldManageScreen
 import com.yue.health.feature.body.BodyScreen
 import com.yue.health.feature.body.BodyTrendScreen
@@ -70,7 +69,7 @@ import com.yue.health.feature.optics.GlassesListScreen
 import com.yue.health.feature.optics.OpticsScreen
 import com.yue.health.feature.settings.SettingsScreen
 
-/** 底部 4 个 Tab，顺序：身体 / 经期 / 眼镜 / 手环，默认进「身体」。 */
+/** 底部 3 个 Tab，顺序：身体 / 经期 / 眼镜，默认进「身体」。 */
 enum class HealthTab(
     val route: String,
     val label: String,
@@ -79,8 +78,7 @@ enum class HealthTab(
 ) {
     BODY("body", "身体", Icons.Rounded.MonitorWeight, BodyTeal),
     CYCLE("cycle", "经期", Icons.Rounded.WaterDrop, PeriodPink),
-    OPTICS("optics", "眼镜", Icons.Rounded.Visibility, OpticsBlue),
-    BAND("band", "手环", Icons.Rounded.Watch, BodyTeal)
+    OPTICS("optics", "眼镜", Icons.Rounded.Visibility, OpticsBlue)
 }
 
 private const val ROUTE_SETTINGS = "settings"
@@ -309,11 +307,6 @@ fun AppRoot(openCycleTabSignal: Int = 0) {
                             }
                         }
                     )
-                }
-            }
-            composable(HealthTab.BAND.route) {
-                PageSurface {
-                    BandScreen(onOpenSettings = { navController.navigate(ROUTE_SETTINGS) { launchSingleTop = true } })
                 }
             }
             composable(ROUTE_SETTINGS) {

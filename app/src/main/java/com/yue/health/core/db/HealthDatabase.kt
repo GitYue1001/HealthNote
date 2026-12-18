@@ -14,14 +14,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         BodyFieldEntity::class,
         BodyValueEntity::class,
         RefractionExamEntity::class,
-        GlassesEntity::class,
-        BandDailyEntity::class,
-        BandHrEntity::class,
-        BandSleepEntity::class,
-        BandWorkoutEntity::class,
-        SyncStateEntity::class
+        GlassesEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class HealthDatabase : RoomDatabase() {
@@ -66,6 +61,19 @@ abstract class HealthDatabase : RoomDatabase() {
                 FOREIGN KEY(`fieldId`) REFERENCES `body_field`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
             )
         """.trimIndent()
+
+        /**
+         * v2 → v3：手环模块整体移除（1.5.0），删除 5 张手环缓存表；其余数据不受影响。
+         */
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("DROP TABLE IF EXISTS `t_band_daily`")
+                db.execSQL("DROP TABLE IF EXISTS `t_band_hr`")
+                db.execSQL("DROP TABLE IF EXISTS `t_band_sleep`")
+                db.execSQL("DROP TABLE IF EXISTS `t_band_workout`")
+                db.execSQL("DROP TABLE IF EXISTS `t_sync_state`")
+            }
+        }
 
         /**
          * v1 → v2：身体模块从「每天一行固定 7 列」改为「字段表 + 每字段每天一个独立数值」。
@@ -119,7 +127,7 @@ abstract class HealthDatabase : RoomDatabase() {
                     HealthDatabase::class.java,
                     "health.db"
                 )
-                    .addMigrations(MIGRATION_1_2)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                     .addCallback(seedCallback)
                     .build()
                     .also { instance = it }

@@ -32,7 +32,7 @@ val ScrimDark = Color(0xFF000000)
 val PeriodPink = Color(0xFFEE5A86)       // 经期 / 预测经期
 val OvulationAmber = Color(0xFFF29B38)   // 排卵日（实心琥珀橙，与青色斜纹的排卵期拉开区分）
 val FertileCyan = Color(0xFF45BEDC)      // 排卵期
-val BodyTeal = Color(0xFF3F9A8C)         // 身体 / 手环图表
+val BodyTeal = Color(0xFF3F9A8C)         // 身体图表
 val OpticsBlue = Color(0xFF4C7FC4)       // 眼镜
 
 // 状态色块内的文字颜色（反白）。青色底浅，用深墨字保证对比度。

@@ -69,8 +69,6 @@ fun SettingsScreen(
                 Text(text = "提醒与数据源", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(4.dp))
                 ActionRow(label = "经期提醒", enabled = true, onClick = onOpenCycleSettings)
-                HorizontalDivider(color = scheme.outlineVariant)
-                ActionRow(label = "Health Connect 授权", tag = "M4 开放", enabled = false, onClick = {})
             }
 
             HealthCard {
