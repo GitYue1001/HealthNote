@@ -63,15 +63,9 @@ import java.time.YearMonth
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 
-/** 月历可左右滑动的页码范围（含两端）。 */
+/** 月历初始可左右滑动的页码范围（含两端）；在月份选择页选了更早的月份时会自动向前扩展。 */
 private val PAGER_START_MONTH = YearMonth.of(2015, 1)
 private val PAGER_END_MONTH = YearMonth.of(2035, 12)
-private val PAGER_PAGE_COUNT = ChronoUnit.MONTHS.between(PAGER_START_MONTH, PAGER_END_MONTH).toInt() + 1
-
-private fun monthForPage(page: Int): YearMonth = PAGER_START_MONTH.plusMonths(page.toLong())
-
-private fun pageForMonth(month: YearMonth): Int =
-    ChronoUnit.MONTHS.between(PAGER_START_MONTH, month).toInt().coerceIn(0, PAGER_PAGE_COUNT - 1)
 
 /**
  * 经期主页（方案 §2.3，参考小米运动健康「女性健康」页）：
@@ -96,9 +90,17 @@ fun CycleScreen(
     val selectedDate = remember(selectedText) { LocalDate.parse(selectedText) }
 
     // 月历可左右滑动切月：一页 = 一个月，初始页为当前显示月份
+    // 起始月随月份选择页向前扩展（选到比当前起始更早的月份时），页码整体后移后跳到新起始页
+    var pagerStartMonth by remember { mutableStateOf(PAGER_START_MONTH) }
+    fun monthForPage(page: Int): YearMonth = pagerStartMonth.plusMonths(page.toLong())
+    fun pageForMonth(month: YearMonth): Int =
+        ChronoUnit.MONTHS.between(pagerStartMonth, month).toInt()
+            .coerceIn(0, ChronoUnit.MONTHS.between(pagerStartMonth, PAGER_END_MONTH).toInt().coerceAtLeast(0))
     val pagerState = rememberPagerState(
         initialPage = remember { pageForMonth(YearMonth.parse(yearMonthText)) },
-        pageCount = { PAGER_PAGE_COUNT }
+        pageCount = {
+            (ChronoUnit.MONTHS.between(pagerStartMonth, PAGER_END_MONTH).toInt() + 1).coerceAtLeast(1)
+        }
     )
     val scope = rememberCoroutineScope()
     LaunchedEffect(pagerState) {
@@ -438,19 +440,19 @@ fun CycleScreen(
 
     if (showMonthPicker) {
         val todayMonth = remember(today) { YearMonth.from(today) }
-        val minYear = remember(state.records, today) {
-            val earliestRecordYear = state.records.minOfOrNull { it.startDate.year }
-            maxOf(minOf(earliestRecordYear ?: (today.year - 5), today.year), PAGER_START_MONTH.year)
-        }
         MonthPickerScreen(
             current = yearMonth,
             todayMonth = todayMonth,
-            minYear = minYear,
             onBack = { showMonthPicker = false },
             onSelect = { ym ->
                 showMonthPicker = false
                 yearMonthText = ym.toString()
-                scope.launch { pagerState.scrollToPage(pageForMonth(ym)) }
+                if (ym < pagerStartMonth) {
+                    pagerStartMonth = ym
+                    pagerState.requestScrollToPage(0)
+                } else {
+                    scope.launch { pagerState.scrollToPage(pageForMonth(ym)) }
+                }
             }
         )
     }

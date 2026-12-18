@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -26,7 +25,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -37,17 +35,19 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import java.time.YearMonth
 
+/** 年份列表向上延伸的锚点跨度（年）：起始索引对应这么多年前，实际可一直向上翻。 */
+private const val YEAR_ANCHOR_SPAN = 1_000_000
+
 /**
  * 全屏月份选择页（参考小米运动健康「历史数据」样式）：
  * 左上 ← 返回、标题「选择月份」+ 当前显示月份；按年分组纵向滚动，年份粉色大字，4 列排 1–12 月；
  * 当前显示月为粉底圆形；未来月份整组置灰不可选。
- * 经期主页选月和日期选择弹窗里的月份入口共用本页面。
+ * 年份不设下限，可一直向上翻；经期主页选月和日期选择弹窗里的月份入口共用本页面。
  */
 @Composable
 fun MonthPickerScreen(
     current: YearMonth,
     todayMonth: YearMonth,
-    minYear: Int,
     onBack: () -> Unit,
     onSelect: (YearMonth) -> Unit
 ) {
@@ -83,16 +83,19 @@ fun MonthPickerScreen(
                 }
                 Spacer(Modifier.height(8.dp))
 
+                // 年份列表向上不设下限：用一个足够大的锚点索引做起点，index 递减即年份递减，
+                // 用户可以一直往上翻（锚点跨度约 100 万年，远在 YearMonth 支持范围内）。
                 val maxYear = maxOf(todayMonth.year, current.year) + 1
-                val years = remember(minYear, maxYear) { (minYear..maxYear).toList() }
-                val startIndex = (current.year - minYear).coerceIn(0, (years.size - 1).coerceAtLeast(0))
-                val listState = rememberLazyListState(initialFirstVisibleItemIndex = startIndex)
+                val anchorIndex = YEAR_ANCHOR_SPAN
+                val totalYears = anchorIndex + (maxYear - current.year) + 1
+                val listState = rememberLazyListState(initialFirstVisibleItemIndex = anchorIndex)
                 LazyColumn(
                     state = listState,
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(start = 24.dp, end = 24.dp, bottom = 24.dp)
                 ) {
-                    items(years, key = { it }) { year ->
+                    items(count = totalYears, key = { it }) { index ->
+                        val year = current.year + (index - anchorIndex)
                         YearMonthBlock(
                             year = year,
                             current = current,

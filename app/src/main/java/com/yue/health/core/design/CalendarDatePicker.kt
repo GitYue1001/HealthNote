@@ -61,8 +61,8 @@ private fun weekRowsOf(month: YearMonth): Int {
 
 /**
  * 日期选择弹窗（自绘月历，替代系统 DatePicker）：
- * - 顶部「yyyy 年 M 月 ▾」可点，打开与经期主页一致的 [MonthPickerScreen] 全屏月份选择页；
- * - 月历支持左右滑动切换上下月（范围 minMonth ~ 今天 / 允许未来时今天+5 年），也可点左右箭头或点选邻月日期切月；
+ * - 顶部「yyyy 年 M 月 ▾」可点，打开与经期主页一致的 [MonthPickerScreen] 全屏月份选择页（年份不限，可一直向上翻）；
+ * - 月历支持左右滑动切换上下月（起始锚点 1900-01 或 minDate 所在月，在月份选择页选了更早的月份会自动向前扩展；上界为今天 / 允许未来时今天+5 年），也可点左右箭头或点选邻月日期切月；
  * - 行数按当月实际周数 4–6 行自适应，首尾用邻月日期补齐；邻月日期数字变灰但可选；
  * - 未来日期（默认）或早于 [minDate] 的日期置灰不可选；点选后按「确定」返回。
  */
@@ -86,19 +86,22 @@ fun HealthDatePickerDialog(
         return true
     }
 
-    val minMonth = remember(minDate) { minDate?.let { YearMonth.from(it) } ?: YearMonth.of(2000, 1) }
     val maxMonth = remember(allowFuture, today) {
         if (allowFuture) YearMonth.from(today).plusYears(5) else YearMonth.from(today)
     }
-    val pageCount = remember(minMonth, maxMonth) {
-        (ChronoUnit.MONTHS.between(minMonth, maxMonth).toInt() + 1).coerceAtLeast(1)
+    // 月历分页的起始月：默认 1900-01（或 minDate 所在月）；在月份选择页选到更早的月份时向前扩展，
+    // 不设年份下限。扩展时页码整体后移，用 requestScrollToPage(0) 在下一帧测量前定位到新起始月。
+    val initialStartMonth = remember(minDate) {
+        minDate?.let { YearMonth.from(it) } ?: YearMonth.of(1900, 1)
     }
-    fun monthForPage(page: Int): YearMonth = minMonth.plusMonths(page.toLong())
+    var pagerStartMonth by remember { mutableStateOf(initialStartMonth) }
+    val pageCount = (ChronoUnit.MONTHS.between(pagerStartMonth, maxMonth).toInt() + 1).coerceAtLeast(1)
+    fun monthForPage(page: Int): YearMonth = pagerStartMonth.plusMonths(page.toLong())
     fun pageForMonth(month: YearMonth): Int =
-        ChronoUnit.MONTHS.between(minMonth, month).toInt().coerceIn(0, pageCount - 1)
+        ChronoUnit.MONTHS.between(pagerStartMonth, month).toInt().coerceIn(0, pageCount - 1)
 
     val pagerState = rememberPagerState(
-        initialPage = pageForMonth(YearMonth.from(initialDate)),
+        initialPage = remember { pageForMonth(YearMonth.from(initialDate)) },
         pageCount = { pageCount }
     )
     val scope = rememberCoroutineScope()
@@ -131,7 +134,7 @@ fun HealthDatePickerDialog(
                             val target = (pagerState.currentPage - 1).coerceIn(0, pageCount - 1)
                             scope.launch { pagerState.animateScrollToPage(target) }
                         },
-                        enabled = displayedMonth > minMonth
+                        enabled = displayedMonth > pagerStartMonth
                     ) {
                         Icon(Icons.Rounded.KeyboardArrowLeft, contentDescription = "上个月")
                     }
@@ -264,15 +267,18 @@ fun HealthDatePickerDialog(
     }
 
     if (showMonthPicker) {
-        val earlierRecordYear = minDate?.year
         MonthPickerScreen(
             current = displayedMonth,
             todayMonth = YearMonth.from(today),
-            minYear = minOf(earlierRecordYear ?: (today.year - 5), displayedMonth.year, today.year),
             onBack = { showMonthPicker = false },
             onSelect = { ym ->
                 showMonthPicker = false
-                scope.launch { pagerState.scrollToPage(pageForMonth(ym)) }
+                if (ym < pagerStartMonth) {
+                    pagerStartMonth = ym
+                    pagerState.requestScrollToPage(0)
+                } else {
+                    scope.launch { pagerState.scrollToPage(pageForMonth(ym)) }
+                }
             }
         )
     }

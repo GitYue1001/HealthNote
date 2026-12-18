@@ -30,7 +30,7 @@ app/src/main/java/com/yue/health/
   MainActivity.kt               入口（edge-to-edge）
   AppRoot.kt                    4 Tab 底栏（身体/经期/眼镜/手环）+ NavHost + 设置路由
   core/design/                  Color / Type / Theme / Components（卡片、墨色胶囊按钮）/ Inputs（时间选择、chip、步进器）/
-                                CalendarDatePicker（自绘月历弹窗，左右滑动 / 箭头 / 邻月日期切月，点月份进 MonthPicker）/ MonthPicker（全屏月份选择页）
+                                CalendarDatePicker（自绘月历弹窗，左右滑动 / 箭头 / 邻月日期切月，点月份进 MonthPicker）/ MonthPicker（全屏月份选择页，年份不设下限、可一直向上翻）
   core/db/                      Room 实体、DAO、HealthDatabase（v2，含 v1→v2 迁移：body_measurement → body_field + body_value）
   core/data/                    SettingsStore（DataStore：stepGoal、reminderFiredFor）
   feature/cycle/                经期模块（M1 已完成）：
