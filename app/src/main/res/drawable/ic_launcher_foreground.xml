@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- 墨色心形，安全区中心 -->
+    <path
+        android:fillColor="#FF23211F"
+        android:pathData="M54,76.5 C54,76.5 31,61 31,45.5 C31,37.5 37.4,31 45.3,31 C49.4,31 53,33 54,35.4 C55,33 58.6,31 62.7,31 C70.6,31 77,37.5 77,45.5 C77,61 54,76.5 54,76.5 Z" />
+
+    <!-- 经期粉小圆点，作数据标记 -->
+    <path
+        android:fillColor="#FFEE5A86"
+        android:pathData="M54,50 m-6,0 a6,6 0 1,0 12,0 a6,6 0 1,0 -12,0" />
+
+</vector>
