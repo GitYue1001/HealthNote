@@ -14,8 +14,8 @@ class OpticsModelsTest {
 
     private fun validExamInput() = ExamFormInput(
         examDate = LocalDate.of(2026, 12, 1),
-        left = EyeInput("-1.25", "-0.50", "180"),
-        right = EyeInput("-1.00", "0", ""),
+        left = EyeInput("1.25", "0.50", "180"),
+        right = EyeInput("1.00", "0", ""),
         pd = "62.5",
         leftPd = "31",
         rightPd = "31.5",
@@ -27,8 +27,8 @@ class OpticsModelsTest {
     private fun validGlassesInput() = GlassesFormInput(
         purchaseDate = LocalDate.of(2026, 12, 17),
         name = "",
-        left = EyeInput("-1.25", "-0.50", "180"),
-        right = EyeInput("-1.00", "0", ""),
+        left = EyeInput("1.25", "0.50", "180"),
+        right = EyeInput("1.00", "0", ""),
         pd = "62.5",
         weightG = "18.5",
         isCurrent = true
@@ -37,28 +37,102 @@ class OpticsModelsTest {
     // ---- 球镜 / 柱镜 / 轴位 ----
 
     @Test
-    fun sphParsesSignRangeAndStep() {
-        assertEquals(-1.25, parseSph("-1.25").value!!, 0.0)
+    fun sphParsesAbsoluteValueRangeAndStep() {
+        assertEquals(1.25, parseSph("1.25").value!!, 0.0)
+        assertEquals(1.25, parseSph("-1.25").value!!, 0.0) // 输入的正负一律忽略，按绝对值
         assertEquals(0.5, parseSph("+0.50").value!!, 0.0)
-        assertEquals(-20.0, parseSph("-20").value!!, 0.0)
+        assertEquals(20.0, parseSph("20").value!!, 0.0)
         assertEquals(20.0, parseSph("20.00").value!!, 0.0)
         assertNull(parseSph("").value)
         assertNotNull(parseSph("").error)
-        assertNotNull(parseSph("-1.20").error)   // 非 0.25 步进
-        assertNotNull(parseSph("-20.25").error)  // 超范围
-        assertNotNull(parseSph("+20.25").error)
+        assertNotNull(parseSph("1.20").error)    // 非 0.25 步进
+        assertNotNull(parseSph("20.25").error)   // 超范围
+        assertNotNull(parseSph("-20.25").error)
         assertNotNull(parseSph("abc").error)
     }
 
     @Test
-    fun cylRawAllowsPositiveForTranspose() {
-        assertEquals(-0.5, parseCylRaw("-0.50").value!!, 0.0)
-        assertEquals(0.75, parseCylRaw("+0.75").value!!, 0.0)
-        assertEquals(0.0, parseCylRaw("0").value!!, 0.0)
-        assertNotNull(parseCylRaw("").error)
-        assertNotNull(parseCylRaw("-10.25").error)
-        assertNotNull(parseCylRaw("10.25").error)
-        assertNotNull(parseCylRaw("-0.30").error) // 非 0.25 步进
+    fun sphSignFollowsHyperopiaCheckbox() {
+        val myopia = validateExamInput(
+            validExamInput().copy(left = EyeInput("1.25", "0", "")),
+            today
+        )
+        assertEquals(-1.25, myopia.draft!!.left.sph, 0.0)
+
+        val hyperopia = validateExamInput(
+            validExamInput().copy(left = EyeInput("1.25", "0", "", hyperopia = true)),
+            today
+        )
+        assertEquals(1.25, hyperopia.draft!!.left.sph, 0.0)
+
+        // 即使输入带正负号，也按绝对值 + 勾选状态保存
+        val signedInput = validateExamInput(
+            validExamInput().copy(
+                left = EyeInput("-1.25", "0", "", hyperopia = true),
+                right = EyeInput("+1.00", "0", "")
+            ),
+            today
+        )
+        assertEquals(1.25, signedInput.draft!!.left.sph, 0.0)
+        assertEquals(-1.0, signedInput.draft!!.right.sph, 0.0)
+
+        // 0 不区分正负；眼镜模块走同一套规则
+        val glassesZero = validateGlassesInput(
+            validGlassesInput().copy(
+                left = EyeInput("0", "0", "", hyperopia = true),
+                right = EyeInput("2.00", "0", "", hyperopia = true)
+            )
+        )
+        assertEquals(0.0, glassesZero.draft!!.left.sph, 0.0)
+        assertEquals(2.0, glassesZero.draft!!.right.sph, 0.0)
+        assertEquals(-1.25, validateGlassesInput(validGlassesInput()).draft!!.left.sph, 0.0)
+
+        assertEquals(0.0, signedSph(0.0, true), 0.0)
+        assertEquals(-2.5, signedSph(2.5, false), 0.0)
+        assertEquals(2.5, signedSph(2.5, true), 0.0)
+    }
+
+    @Test
+    fun cylParsesAbsoluteValueRangeAndStep() {
+        assertEquals(0.5, parseCyl("0.50").value!!, 0.0)
+        assertEquals(0.5, parseCyl("-0.50").value!!, 0.0) // 输入的正负一律忽略，按绝对值
+        assertEquals(0.75, parseCyl("+0.75").value!!, 0.0)
+        assertEquals(0.0, parseCyl("0").value!!, 0.0)
+        assertEquals(10.0, parseCyl("10.00").value!!, 0.0)
+        assertEquals(10.0, parseCyl("-10.00").value!!, 0.0)
+        assertNotNull(parseCyl("").error)
+        assertNotNull(parseCyl("10.25").error)
+        assertNotNull(parseCyl("-10.25").error)
+        assertNotNull(parseCyl("0.30").error) // 非 0.25 步进
+        assertNotNull(parseCyl("abc").error)
+        assertEquals(0.0, negativeCyl(0.0), 0.0)
+        assertEquals(-0.5, negativeCyl(0.5), 0.0)
+        assertEquals(-1.0, negativeCyl(-1.0), 0.0)
+    }
+
+    @Test
+    fun glassesAndExamShareNegativeCylinderRule() {
+        val exam = validateExamInput(
+            validExamInput().copy(left = EyeInput("2.00", "0.75", "95", hyperopia = true)),
+            today
+        ).draft!!
+        val glasses = validateGlassesInput(
+            validGlassesInput().copy(left = EyeInput("2.00", "0.75", "95", hyperopia = true))
+        ).draft!!
+        assertEquals(-0.75, exam.left.cyl, 0.0)
+        assertEquals(95, exam.left.axis)
+        assertEquals(2.0, exam.left.sph, 0.0)
+        assertEquals(exam.left, glasses.left)
+    }
+
+    @Test
+    fun cylInputRoundTripKeepsAbsTextAndAxis() {
+        val eye = EyeRx(-1.25, -0.5, 5)
+        val input = eye.toInput()
+        assertEquals("0.50", input.cyl)
+        assertEquals("5", input.axis)
+        val back = validateExamInput(validExamInput().copy(left = input), today).draft!!.left
+        assertEquals(eye, back)
     }
 
     @Test
@@ -77,55 +151,55 @@ class OpticsModelsTest {
     }
 
     @Test
-    fun transposePositiveCylinder() {
-        // -1.00 +1.00 × 90 → 0.00 -1.00 × 180
-        val a = transposeToNegativeCylinder(-1.00, 1.00, 90)
-        assertEquals(0.0, a.sph, 0.0)
-        assertEquals(-1.0, a.cyl, 0.0)
-        assertEquals(180, a.axis)
-
-        // -1.50 +0.75 × 100 → -0.75 -0.75 × 10（轴位 > 90 减 90）
-        val b = transposeToNegativeCylinder(-1.50, 0.75, 100)
-        assertEquals(-0.75, b.sph, 0.0)
-        assertEquals(-0.75, b.cyl, 0.0)
-        assertEquals(10, b.axis)
-
-        // 轴位 0 先按 180 → -1.00 +1.00 × 0 → 0.00 -1.00 × 90
-        val c = transposeToNegativeCylinder(-1.00, 1.00, 180)
-        assertEquals(0.0, c.sph, 0.0)
-        assertEquals(-1.0, c.cyl, 0.0)
-        assertEquals(90, c.axis)
-
-        // 柱镜 0 清空轴位
-        val d = transposeToNegativeCylinder(-1.00, 0.0, 120)
-        assertEquals(0.0, d.cyl, 0.0)
-        assertNull(d.axis)
-    }
-
-    @Test
-    fun validateEyeAppliesTransposeAndSphOverflowCheck() {
-        val ok = validateGlassesInput(
-            validGlassesInput().copy(
-                left = EyeInput("-1.00", "+1.00", "90"),
-                right = EyeInput("-1.50", "+0.75", "100")
-            )
-        )
-        assertTrue(ok.errors.isEmpty())
-        val d = ok.draft!!
-        assertEquals(0.0, d.left.sph, 0.0)
-        assertEquals(-1.0, d.left.cyl, 0.0)
-        assertEquals(180, d.left.axis)
-        assertEquals(-0.75, d.right.sph, 0.0)
-        assertEquals(-0.75, d.right.cyl, 0.0)
-        assertEquals(10, d.right.axis)
-
-        // +20.00 再加正柱镜换算后超过 +20，报错
-        val overflow = validateExamInput(
-            validExamInput().copy(left = EyeInput("+20.00", "+1.00", "90")),
+    fun cylInputAlwaysNegativeAndAxisNeverTransposed() {
+        // 轴位 5 填柱镜 0.50（不填负号）→ 负柱镜 -0.50，轴位仍是 5（回归：曾错误变成 95）
+        val a = validateExamInput(
+            validExamInput().copy(left = EyeInput("1.25", "0.50", "5")),
             today
         )
-        assertNotNull(overflow.errors[OpticsField.LEFT_SPH])
-        assertNull(overflow.draft)
+        assertTrue(a.errors.isEmpty())
+        assertEquals(-1.25, a.draft!!.left.sph, 0.0)
+        assertEquals(-0.5, a.draft!!.left.cyl, 0.0)
+        assertEquals(5, a.draft!!.left.axis)
+
+        // 即使输入带正负号柱镜，也按绝对值取负，轴位原样保留
+        val b = validateGlassesInput(
+            validGlassesInput().copy(
+                left = EyeInput("1.00", "-1.00", "90"),
+                right = EyeInput("1.50", "+0.75", "100")
+            )
+        )
+        assertTrue(b.errors.isEmpty())
+        val d = b.draft!!
+        assertEquals(-1.0, d.left.sph, 0.0)
+        assertEquals(-1.0, d.left.cyl, 0.0)
+        assertEquals(90, d.left.axis)
+        assertEquals(-1.5, d.right.sph, 0.0)
+        assertEquals(-0.75, d.right.cyl, 0.0)
+        assertEquals(100, d.right.axis)
+
+        // 远视 + 负柱镜：球镜只由勾选决定，不因柱镜变化
+        val far = validateExamInput(
+            validExamInput().copy(left = EyeInput("20.00", "1.00", "90", hyperopia = true)),
+            today
+        )
+        assertTrue(far.errors.isEmpty())
+        assertEquals(20.0, far.draft!!.left.sph, 0.0)
+        assertEquals(-1.0, far.draft!!.left.cyl, 0.0)
+        assertEquals(90, far.draft!!.left.axis)
+
+        // 轴位 0 按 180；柱镜 0 清空轴位
+        val edge = validateExamInput(
+            validExamInput().copy(
+                left = EyeInput("1.00", "0.50", "0"),
+                right = EyeInput("1.00", "0", "120")
+            ),
+            today
+        )
+        assertTrue(edge.errors.isEmpty())
+        assertEquals(180, edge.draft!!.left.axis)
+        assertEquals(0.0, edge.draft!!.right.cyl, 0.0)
+        assertNull(edge.draft!!.right.axis)
     }
 
     // ---- 瞳距 / 重量 / 折射率 ----
@@ -153,14 +227,17 @@ class OpticsModelsTest {
     }
 
     @Test
-    fun weightRequiredRangeOneDecimal() {
+    fun weightRequiredRangeTwoDecimals() {
         assertEquals(18.5, parseWeightG("18.5").value!!, 0.0)
+        assertEquals(18.55, parseWeightG("18.55").value!!, 0.0)
+        assertEquals(0.01, parseWeightG("0.01").value!!, 0.0)
         assertEquals(0.0, parseWeightG("0").value!!, 0.0)
         assertEquals(100.0, parseWeightG("100").value!!, 0.0)
         assertNotNull(parseWeightG("").error)
-        assertNotNull(parseWeightG("100.1").error)
+        assertNotNull(parseWeightG("100.01").error)
         assertNotNull(parseWeightG("-1").error)
-        assertNotNull(parseWeightG("18.55").error)
+        assertNotNull(parseWeightG("18.555").error)
+        assertNotNull(parseWeightG("abc").error)
     }
 
     @Test
@@ -228,14 +305,14 @@ class OpticsModelsTest {
     @Test
     fun cylZeroIgnoresAxisAndCylNonZeroRequiresAxis() {
         val zeroAxis = validateExamInput(
-            validExamInput().copy(right = EyeInput("-1.00", "0", "90")),
+            validExamInput().copy(right = EyeInput("1.00", "0", "90")),
             today
         )
         assertTrue(zeroAxis.errors.isEmpty())
         assertNull(zeroAxis.draft!!.right.axis)
 
         val missingAxis = validateExamInput(
-            validExamInput().copy(left = EyeInput("-1.25", "-0.50", "")),
+            validExamInput().copy(left = EyeInput("1.25", "0.50", "")),
             today
         )
         assertNotNull(missingAxis.errors[OpticsField.LEFT_AXIS])
@@ -279,6 +356,20 @@ class OpticsModelsTest {
     }
 
     @Test
+    fun glassesCardTitleAlwaysShowsPurchaseDate() {
+        val custom = Glasses(
+            name = "通勤黑框",
+            purchaseDate = LocalDate.of(2026, 12, 18),
+            left = EyeRx(-1.0, 0.0, null),
+            right = EyeRx(-1.0, 0.0, null),
+            pd = 62.0,
+            weightG = 18.5
+        )
+        assertEquals("2026年12月18日配镜", custom.displayName)
+        assertEquals("未命名眼镜", custom.copy(purchaseDate = null).displayName)
+    }
+
+    @Test
     fun glassesRequiredAndInvalidFields() {
         val empty = GlassesFormInput(
             purchaseDate = null,
@@ -296,7 +387,7 @@ class OpticsModelsTest {
         assertNotNull(r.errors[OpticsField.WEIGHT])
 
         val bad = validateGlassesInput(
-            validGlassesInput().copy(refractiveIndex = "1.605", weightG = "18.55", name = "x".repeat(41))
+            validGlassesInput().copy(refractiveIndex = "1.605", weightG = "18.555", name = "x".repeat(41))
         )
         assertNotNull(bad.errors[OpticsField.REFRACTIVE_INDEX])
         assertNotNull(bad.errors[OpticsField.WEIGHT])
@@ -322,36 +413,58 @@ class OpticsModelsTest {
 
         assertEquals("62", formatPd(62.0))
         assertEquals("62.5", formatPd(62.5))
-        assertEquals("18.5", formatWeight(18.5))
+        assertEquals("18.50", formatWeight(18.5))
+        assertEquals("18.55", formatWeight(18.55))
         assertEquals("1.60", formatIndex(1.6))
+        assertEquals("1.25", formatSphAbs(-1.25))
+        assertEquals("0.00", formatSphAbs(-0.0))
+        assertEquals("2.00", formatSphAbs(2.0))
     }
 
     @Test
     fun rxToInputRoundTrip() {
-        val input = EyeRx(-1.25, -0.5, 180).toInput()
-        assertEquals("-1.25", input.sph)
-        assertEquals("-0.50", input.cyl)
-        assertEquals("180", input.axis)
+        val myopia = EyeRx(-1.25, -0.5, 180).toInput()
+        assertEquals("1.25", myopia.sph)
+        assertEquals("0.50", myopia.cyl)
+        assertEquals("180", myopia.axis)
+        assertFalse(myopia.hyperopia)
+
         val plain = EyeRx(0.5, 0.0, null).toInput()
-        assertEquals("+0.50", plain.sph)
+        assertEquals("0.50", plain.sph)
         assertEquals("0.00", plain.cyl)
         assertEquals("", plain.axis)
+        assertTrue(plain.hyperopia)
+    }
+
+    @Test
+    fun hyperopiaRoundTripThroughToInput() {
+        val far = EyeRx(2.0, -0.75, 90).toInput()
+        val near = EyeRx(-1.25, -0.5, 180).toInput()
+        val r = validateExamInput(validExamInput().copy(left = far, right = near), today)
+        assertTrue(r.errors.isEmpty())
+        assertEquals(2.0, r.draft!!.left.sph, 0.0)
+        assertEquals(-0.75, r.draft!!.left.cyl, 0.0)
+        assertEquals(90, r.draft!!.left.axis)
+        assertEquals(-1.25, r.draft!!.right.sph, 0.0)
     }
 
     // ---- 步进 ----
 
     @Test
     fun steppersRespectStepAndRange() {
-        assertEquals("+0.25", stepSph("", 1))
-        assertEquals("-0.25", stepSph("", -1))
-        assertEquals("-20.00", stepSph("-19.75", -1))
-        assertEquals("-20.00", stepSph("-20.00", -1)) // 下限不越界
-        assertEquals("+20.00", stepSph("+19.75", 1))
+        assertEquals("0.25", stepSph("", 1))
+        assertEquals("0.00", stepSph("", -1))          // 绝对值下限为 0
+        assertEquals("1.00", stepSph("1.25", -1))
+        assertEquals("1.50", stepSph("-1.25", 1))      // 带符号输入按绝对值步进
+        assertEquals("20.00", stepSph("19.75", 1))
+        assertEquals("20.00", stepSph("20.00", 1))     // 上限不越界
 
-        assertEquals("-0.25", stepCyl("", -1))
-        assertEquals("+0.25", stepCyl("", 1))
-        assertEquals("-10.00", stepCyl("-9.75", -1))
-        assertEquals("-10.00", stepCyl("-10.00", -1))
+        assertEquals("0.00", stepCyl("", -1))          // 绝对值下限为 0
+        assertEquals("0.25", stepCyl("", 1))
+        assertEquals("9.75", stepCyl("10.00", -1))
+        assertEquals("10.00", stepCyl("9.75", 1))
+        assertEquals("10.00", stepCyl("10.00", 1))     // 上限不越界
+        assertEquals("1.50", stepCyl("-1.25", 1))      // 带符号输入按绝对值步进
 
         assertEquals("95", stepAxis("", 1))   // 空值默认 90
         assertEquals("85", stepAxis("", -1))
@@ -368,13 +481,26 @@ class OpticsModelsTest {
 
     @Test
     fun inputFiltersAcceptValidPartialText() {
-        assertTrue(acceptSignedText("-1.25"))
-        assertTrue(acceptSignedText("+0.5"))
-        assertTrue(acceptSignedText(""))
-        assertTrue(acceptSignedText("-"))
-        assertFalse(acceptSignedText("abc"))
-        assertFalse(acceptSignedText("-1.255"))
-        assertFalse(acceptSignedText("-100"))
+        assertTrue(acceptSphText("1.25"))
+        assertTrue(acceptSphText("20"))
+        assertTrue(acceptSphText("20.00"))
+        assertTrue(acceptSphText("10."))
+        assertTrue(acceptSphText(""))
+        assertFalse(acceptSphText("-1.25"))
+        assertFalse(acceptSphText("+1.25"))
+        assertFalse(acceptSphText("1.255"))
+        assertFalse(acceptSphText("100"))
+        assertFalse(acceptSphText("abc"))
+
+        assertTrue(acceptCylText("0.50"))
+        assertTrue(acceptCylText("10.00"))
+        assertTrue(acceptCylText("10."))
+        assertTrue(acceptCylText(""))
+        assertFalse(acceptCylText("-0.50"))
+        assertFalse(acceptCylText("+0.50"))
+        assertFalse(acceptCylText("0.255"))
+        assertFalse(acceptCylText("100"))
+        assertFalse(acceptCylText("abc"))
 
         assertTrue(acceptAxisText("180"))
         assertTrue(acceptAxisText(""))
@@ -387,8 +513,9 @@ class OpticsModelsTest {
         assertFalse(acceptPdText("ab"))
 
         assertTrue(acceptWeightText("18.5"))
-        assertTrue(acceptWeightText("100.0"))
-        assertFalse(acceptWeightText("18.55"))
+        assertTrue(acceptWeightText("18.55"))
+        assertTrue(acceptWeightText("100.00"))
+        assertFalse(acceptWeightText("18.555"))
         assertFalse(acceptWeightText("abc"))
 
         assertTrue(acceptIndexText(""))

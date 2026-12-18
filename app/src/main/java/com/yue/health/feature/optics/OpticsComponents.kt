@@ -3,6 +3,7 @@ package com.yue.health.feature.optics
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -12,26 +13,33 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Remove
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.yue.health.core.design.ChoiceChip
 import com.yue.health.core.design.HealthCard
+import com.yue.health.core.design.OpticsBlue
 
 /** 眼镜模块统一顶栏：返回（可选）+ 标题 + 右侧操作。 */
 @Composable
@@ -210,8 +218,9 @@ fun PlainField(
 }
 
 /**
- * 单只眼的度数输入卡：球镜 / 柱镜 / 轴位（各带 ± 步进与手输）。
- * 柱镜为 0 或未填时轴位禁用并清空。
+ * 单只眼的度数输入卡：球镜 / 柱镜 / 轴位（各带 ± 步进与手输）+ 远视勾选框。
+ * 球镜、柱镜都只填绝对值（不带正负号）：球镜默认按近视保存为负，勾选「远视」保存为正；
+ * 柱镜一律按负柱镜保存、轴位原样保留。柱镜为 0 或未填时轴位禁用并清空。
  */
 @Composable
 fun EyeRxCard(
@@ -227,12 +236,12 @@ fun EyeRxCard(
     val scheme = MaterialTheme.colorScheme
 
     fun update(next: EyeInput) {
-        val cylValue = next.cyl.trim().replace('−', '-').replace('，', '.').replace(',', '.').toDoubleOrNull()
+        val cylValue = next.cyl.trim().replace('，', '.').replace(',', '.').toDoubleOrNull()
         val cleaned = if (cylValue == null || cylValue == 0.0) next.copy(axis = "") else next
         onChange(cleaned)
     }
 
-    val cylValue = input.cyl.trim().replace('−', '-').toDoubleOrNull()
+    val cylValue = input.cyl.trim().replace('，', '.').replace(',', '.').toDoubleOrNull()
     val axisEnabled = cylValue != null && cylValue != 0.0
 
     HealthCard(modifier = modifier) {
@@ -240,19 +249,23 @@ fun EyeRxCard(
             Text(text = title, style = MaterialTheme.typography.titleSmall)
             Spacer(Modifier.weight(1f))
             Text(
-                text = "球镜 / 柱镜 / 轴位",
-                style = MaterialTheme.typography.bodySmall,
-                color = scheme.onSurfaceVariant
+                text = "远视",
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (input.hyperopia) scheme.onSurface else scheme.onSurfaceVariant
+            )
+            Checkbox(
+                checked = input.hyperopia,
+                onCheckedChange = { checked -> onChange(input.copy(hyperopia = checked)) }
             )
         }
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(2.dp))
         StepField(
             label = "球镜",
             text = input.sph,
             unit = "D",
             error = errors[sphField],
-            placeholder = "-1.25",
-            onTextChange = { t -> if (acceptSignedText(t)) update(input.copy(sph = t)) },
+            placeholder = "1.25",
+            onTextChange = { t -> if (acceptSphText(t)) update(input.copy(sph = t)) },
             onStep = { d -> update(input.copy(sph = stepSph(input.sph, d))) }
         )
         StepField(
@@ -260,8 +273,8 @@ fun EyeRxCard(
             text = input.cyl,
             unit = "D",
             error = errors[cylField],
-            placeholder = "-0.50",
-            onTextChange = { t -> if (acceptSignedText(t)) update(input.copy(cyl = t)) },
+            placeholder = "0.50",
+            onTextChange = { t -> if (acceptCylText(t)) update(input.copy(cyl = t)) },
             onStep = { d -> update(input.copy(cyl = stepCyl(input.cyl, d))) }
         )
         StepField(
@@ -277,10 +290,91 @@ fun EyeRxCard(
         )
         Spacer(Modifier.height(2.dp))
         Text(
-            text = "无散光柱镜填 0（轴位自动清空）；若验光单为正柱镜，保存时会自动换算为负柱镜并转置轴位。",
+            text = "球镜、柱镜都只填绝对值：球镜默认按近视保存，勾选「远视」按远视保存；柱镜一律按负柱镜保存，轴位原样保留。无散光柱镜填 0（轴位自动清空）；轴位 1–180，填 0 按 180 处理。",
             style = MaterialTheme.typography.bodySmall,
             color = scheme.onSurfaceVariant
         )
+    }
+}
+
+/** 眼镜记录卡片（首页「全部眼镜」与「眼镜记录」页共用）：标题只显示配镜日期，卡片内不再重复日期。 */
+@Composable
+fun GlassesListCard(
+    glasses: Glasses,
+    onClick: () -> Unit,
+    onSetCurrent: () -> Unit,
+    onDelete: () -> Unit
+) {
+    val scheme = MaterialTheme.colorScheme
+    HealthCard(
+        onClick = onClick,
+        contentPadding = PaddingValues(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 10.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = glasses.displayName,
+                        style = MaterialTheme.typography.bodyLarge,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    if (glasses.isCurrent) {
+                        Spacer(Modifier.size(8.dp))
+                        Surface(
+                            shape = CircleShape,
+                            color = OpticsBlue.copy(alpha = 0.16f)
+                        ) {
+                            Text(
+                                text = "当前",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = OpticsBlue,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "左 ${rxCompact(glasses.left)}",
+                    style = MaterialTheme.typography.bodySmall
+                )
+                Text(
+                    text = "右 ${rxCompact(glasses.right)}",
+                    style = MaterialTheme.typography.bodySmall
+                )
+                Text(
+                    text = "瞳距 ${formatPd(glasses.pd)} mm" +
+                        (glasses.refractiveIndex?.let { " · 折射率 ${formatIndex(it)}" } ?: "") +
+                        " · ${formatWeight(glasses.weightG)} g",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = scheme.onSurfaceVariant
+                )
+            }
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                IconButton(onClick = onDelete) {
+                    Icon(
+                        imageVector = Icons.Rounded.DeleteOutline,
+                        contentDescription = "删除眼镜",
+                        tint = scheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+                if (!glasses.isCurrent) {
+                    TextButton(
+                        onClick = onSetCurrent,
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                    ) {
+                        Text(
+                            text = "设为当前",
+                            style = MaterialTheme.typography.labelMedium,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 

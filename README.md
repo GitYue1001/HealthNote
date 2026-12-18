@@ -2,7 +2,7 @@
 
 纯本地、无账号、无网络权限的个人健康记录 App。需求与设计以 [`docs/健康管理App-需求与实现方案.md`](docs/健康管理App-需求与实现方案.md) 为准；交付与协作约定以 [`docs/CONVENTIONS.md`](docs/CONVENTIONS.md) 为准，版本记录见 [`CHANGELOG.md`](CHANGELOG.md)。
 
-- 包名：`com.yue.health`　应用名：健康手记　当前版本：1.0.1（versionCode 2）
+- 包名：`com.yue.health`　应用名：健康手记　当前版本：1.4.0（versionCode 6）
 - 技术栈：Kotlin 2.4.21 / Jetpack Compose Material 3 / Navigation Compose / Room 2.8.5（KSP）/ DataStore Preferences
 - AGP 9.5.3 + Gradle 9.9.3，minSdk 26 / targetSdk 37 / compileSdk 37.1
 - Manifest 不申请 `INTERNET` 权限：所有数据只在本机
@@ -19,10 +19,10 @@ export PATH="$JAVA_HOME/bin:$PATH"
 ```
 
 APK 按版本号自动命名（版本号唯一来源 `app/build.gradle.kts` 的 `appVersionName`）：
-- 实机测试 / 分发：`app/build/outputs/apk/release/HealthNote-<versionName>-android.apk`（当前 `HealthNote-1.0.1-android.apk`；R8 混淆 + 资源压缩，约 1.9MB；用本机 `~/.android/debug.keystore` 签名，可直接覆盖安装 debug 包且保留数据）。
+- 实机测试 / 分发：`app/build/outputs/apk/release/HealthNote-<versionName>-android.apk`（当前 `HealthNote-1.4.0-android.apk`；R8 混淆 + 资源压缩，约 1.9MB；用本机 `~/.android/debug.keystore` 签名，可直接覆盖安装 debug 包且保留数据）。
 - 开发调试：`app/build/outputs/apk/debug/HealthNote-<versionName>-android-debug.apk`（约 22MB，未混淆、含 Compose 调试工具，仅用于模拟器/开发）。
 
-每次交付 `versionCode` +1，`versionName` 按 SemVer 递增并同步 `CHANGELOG.md`；当前 87 条 JVM 单测基线只增不减。完整流程见 [`docs/CONVENTIONS.md`](docs/CONVENTIONS.md)。
+每次交付 `versionCode` +1，`versionName` 按 SemVer 递增并同步 `CHANGELOG.md`；当前 91 条 JVM 单测基线只增不减。完整流程见 [`docs/CONVENTIONS.md`](docs/CONVENTIONS.md)。
 
 ## 交付与协作约定（摘要）
 
@@ -30,7 +30,7 @@ APK 按版本号自动命名（版本号唯一来源 `app/build.gradle.kts` 的 
 
 - **四步闭环**：先出方案 + 最终效果 → 确认后改代码 → 改完构建/单测/模拟器验证并交 APK，不主动提交 → 用户说「提交」才 commit、说「推送」才 push。
 - **每次改动提供 release APK**（无改动给最新版）；APK 带版本号命名。
-- **单测只增不减**（基线 87 条），纯函数改动必须补 JVM 单测。
+- **单测只增不减**（基线 91 条），纯函数改动必须补 JVM 单测。
 - **模拟器写数据前备份、验后还原**（`db-backups/`，md5 核对），不清除测试数据；adb 固定 `-s emulator-5554`；截图用 `screencap + pull`。
 - **一个需求一个提交**，提交前跑通 `:app:testDebugUnitTest :app:assembleRelease`，提交信息中文。
 - **文档同批同步**：README、方案文档（`docs/` 与上级目录两份）、`preview/`、`CHANGELOG.md`、开发日志。
@@ -63,13 +63,14 @@ app/src/main/java/com/yue/health/
     BodyTrendScreen.kt          趋势页：字段 / 范围 chips、折线、历史列表（按字段独立删除）
     BodyFieldManageScreen.kt    字段管理：预设只读、自定义字段新增 / 删除（级联历史数据）
   feature/optics/               验光与眼镜模块（M3 已完成）：
-    OpticsModels.kt             EyeRx / RefractionExam / Glasses、球镜/柱镜/轴位/瞳距/重量/折射率校验、正柱镜→负柱镜换算、格式化、步进函数
+    OpticsModels.kt             EyeRx / RefractionExam / Glasses、球镜（绝对值输入 + 远视勾选决定正负）/柱镜（绝对值输入，一律按负柱镜保存，轴位不转置）/轴位/瞳距/重量（2 位小数）/折射率校验、格式化、步进函数
     OpticsRepository.kt / OpticsViewModel.kt   验光与眼镜增删改查；同事务保证仅一副当前佩戴；删验光记录时眼镜保留并置空来源
     OpticsComponents.kt         OpticsTopBar、StepField（± 步进 + 手输）、PlainField、EyeRxCard、RefractiveIndexPicker
-    OpticsScreen.kt             眼镜主页：墨色当前佩戴主卡（左右眼大度数与散光/轴位、瞳距/折射率/重量/配镜日期）、最近验光入口、全部眼镜（当前标签/设为当前/删除）、底部新增眼镜/新增验光（直接进验光编辑，无需先进列表）/验光记录入口
-    GlassesEditScreen.kt        眼镜编辑：从验光记录带入（只回填度数/瞳距）、折射率预设+其他、重量、镜架信息、设为当前开关
+    OpticsScreen.kt             眼镜主页：顶部墨色当前佩戴大卡（标题固定配镜日期、卡片内不重复日期）与白色同尺寸最近验光大卡（显示最新验光）、底部新增眼镜/新增验光（直接进验光编辑）/验光记录/眼镜记录入口（主页不再内联「全部眼镜」）
+    GlassesEditScreen.kt        眼镜编辑：无名称输入（标题固定为配镜日期）、从验光记录带入（只回填度数/瞳距）、左右眼各带远视勾选（默认近视）、折射率预设+其他、重量（2 位小数）、镜架信息、设为当前开关
+    GlassesListScreen.kt        眼镜记录页：全部眼镜列表（标题为配镜日期）、新增、设为当前、删除二次确认
     ExamListScreen.kt           验光记录列表：日期倒序、左右眼明细、瞳距/机构、编辑、删除（二次确认）
-    ExamEditScreen.kt           验光编辑：日期（不晚于今天）、左右眼三组数值、双眼/单眼瞳距、机构/验光师/备注；新增保存后询问是否据此新建眼镜
+    ExamEditScreen.kt           验光编辑：日期（不晚于今天）、左右眼三组数值（球镜填绝对值、左右眼各带远视勾选，默认近视）、双眼/单眼瞳距、机构/验光师/备注；新增保存后询问是否据此新建眼镜
   feature/band/                 占位页（M4）
   feature/settings/             设置页（注：Inputs 等共享组件在 core/design）
 ```
@@ -88,6 +89,6 @@ app/src/main/java/com/yue/health/
 | M0 工程骨架、Room、导航、设置页 | ✅ 可运行空壳（4 Tab + 设置页，浅/深色主题） |
 | M1 周期模块 + CAL-1 单测 + 经期提醒 | ✅ 经期页（月历左右滑动切月 / 首尾邻月日期补位 / 全屏月份选择页 / 标记开始结束 / 首次引导 / 历史）、记录编辑、周期与提醒设置、经期提醒（AlarmManager + 通知）；52 个 JVM 单测 |
 | M2 身体模块 | ✅ 身体主页（BMI / 腰臀比、近 30 天迷你折线、字段卡含自定义字段）、按天记录编辑（自绘月历弹窗可左右滑动切月 + 字段级校验）、趋势页（字段 / 范围切换、可点选折线、按字段独立删除）、字段管理（自定义字段增删）；首页字段卡长按拖动排序；Room v2 含 v1→v2 迁移；14 个 JVM 单测（身体模块）；累计 66 个 |
-| M3 验光与眼镜模块 | ✅ 眼镜主页（当前佩戴主卡 / 未设为当前降级标注 / 全部眼镜列表 / 设为当前 / 删除二次确认 / 最近验光入口）、眼镜编辑（验光记录带入、步进 + 手输、折射率预设/其他、重量、镜架信息、当前开关）、验光记录列表与编辑（日期限制、左右眼三组数值、双眼/单眼瞳距、机构/验光师/备注、保存后一键生成眼镜草稿）；21 个 JVM 单测（模块）；累计 87 个 |
+| M3 验光与眼镜模块 | ✅ 眼镜主页（当前佩戴主卡 / 未设为当前降级标注 / 全部眼镜列表 / 设为当前 / 删除二次确认 / 底部验光与眼镜记录入口）、眼镜编辑（验光记录带入、步进 + 手输、折射率预设/其他、重量、镜架信息、当前开关）、验光记录列表与编辑（日期限制、左右眼三组数值、双眼/单眼瞳距、机构/验光师/备注、保存后一键生成眼镜草稿）、眼镜记录页；1.1.0 起球镜按绝对值输入、左右眼各带「远视」勾选（默认近视）、重量保留 2 位小数；1.2.0 起眼镜卡片标题直接显示配镜日期且不重复、白色同尺寸最近验光大卡、底部新增眼镜记录入口；1.3.0 起眼镜主页移除「全部眼镜」区块，全部眼镜统一在眼镜记录页查看；1.4.0 起柱镜只填绝对值、一律按负柱镜保存且轴位原样保留（不再做正柱镜转置）；25 个 JVM 单测（模块）；累计 91 个 |
 | M4 Health Connect + 手环页 | 待开始 |
 | M5 打磨 + 导出备份（P1） | 待开始 |

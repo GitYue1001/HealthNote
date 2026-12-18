@@ -41,9 +41,10 @@ import java.time.LocalDate
 import kotlin.math.abs
 
 /**
- * 眼镜编辑页（方案 §4.2）：左右眼度数与瞳距（0.25 步进 + 手输）、折射率（预设 + 其他）、
- * 重量、镜架信息、是否设为当前佩戴；顶部「从验光记录带入」只回填左右眼与瞳距，
- * 不覆盖已填的折射率 / 重量 / 镜架 / 名称 / 日期。
+ * 眼镜编辑页（方案 §4.2）：左右眼度数与瞳距（0.25 步进 + 手输，球镜填绝对值、每眼各带远视勾选）、
+ * 折射率（预设 + 其他）、重量（2 位小数）、日期、镜架信息、是否设为当前佩戴；
+ * 眼镜标题固定显示配镜日期、不可修改，故不提供名称输入。顶部「从验光记录带入」只回填左右眼与瞳距，
+ * 不覆盖已填的折射率 / 重量 / 镜架 / 日期。
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -58,7 +59,6 @@ fun GlassesEditScreen(
     val isNew = glassesId == 0L
 
     var initialized by remember(glassesId, examId) { mutableStateOf(glassesId == 0L && examId == 0L) }
-    var name by remember { mutableStateOf("") }
     var purchaseDate by remember { mutableStateOf<LocalDate?>(LocalDate.now()) }
     var isCurrent by remember { mutableStateOf(true) }
     var left by remember { mutableStateOf(EyeInput()) }
@@ -100,7 +100,6 @@ fun GlassesEditScreen(
             if (glassesId != 0L) {
                 val g = state.glasses.firstOrNull { it.id == glassesId }
                 if (g != null) {
-                    name = g.name.orEmpty()
                     purchaseDate = g.purchaseDate
                     isCurrent = g.isCurrent
                     left = g.left.toInput()
@@ -188,16 +187,7 @@ fun GlassesEditScreen(
             Spacer(Modifier.height(12.dp))
             HealthCard {
                 Text("基本信息", style = MaterialTheme.typography.titleSmall)
-                Spacer(Modifier.height(8.dp))
-                PlainField(
-                    label = "名称（可选）",
-                    value = name,
-                    onChange = { name = it; clearErrors(OpticsField.NAME) },
-                    placeholder = "留空默认「${defaultGlassesName(purchaseDate)}」",
-                    error = errors[OpticsField.NAME],
-                    maxLength = 40
-                )
-                Spacer(Modifier.height(2.dp))
+                Spacer(Modifier.height(4.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     SelectableRow(
                         label = "配镜日期",
@@ -334,10 +324,10 @@ fun GlassesEditScreen(
                         }
                     },
                     unit = "g",
-                    placeholder = "如 18.5",
+                    placeholder = "如 18.50",
                     error = errors[OpticsField.WEIGHT],
                     keyboardType = KeyboardType.Decimal,
-                    supporting = "0 ~ 100 g，最多 1 位小数"
+                    supporting = "0 ~ 100 g，最多 2 位小数"
                 )
                 Spacer(Modifier.height(8.dp))
                 PlainField(
@@ -403,7 +393,7 @@ fun GlassesEditScreen(
                 onClick = {
                     val input = GlassesFormInput(
                         purchaseDate = purchaseDate,
-                        name = name,
+                        name = "",
                         left = left,
                         right = right,
                         pd = pd,

@@ -29,7 +29,7 @@ export ANDROID_HOME="C:/Users/Yue/AppData/Local/Android/Sdk"
 
 ## 3. 测试与数据安全
 
-- **单元测试只增不减**：当前基线 **87 条 JVM 单测**（`CyclePredictor` / `CycleMarkPlanner` / `ReminderTimeResolver` / `BodyModels` / `OpticsModels` 等纯函数）；未通过或数量下降不交包。
+- **单元测试只增不减**：当前基线 **91 条 JVM 单测**（`CyclePredictor` / `CycleMarkPlanner` / `ReminderTimeResolver` / `BodyModels` / `OpticsModels` 等纯函数）；未通过或数量下降不交包。
 - 纯函数 / 校验规则的改动**必须补 JVM 单测**；测试数变化时在交付说明里写实际条数。
 - **模拟器写数据验证前先备份、验后还原**：
   1. 设备固定用 `-s emulator-5554`（本机有两个 adb 设备）。

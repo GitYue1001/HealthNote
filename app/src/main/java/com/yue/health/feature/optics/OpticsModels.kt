@@ -46,7 +46,8 @@ data class Glasses(
     val sourceExamId: Long? = null,
     val note: String? = null
 ) {
-    val displayName: String get() = glassesDisplayName(name, purchaseDate)
+    /** 卡片标题：直接显示配镜日期（如「2026年12月18日配镜」），不可修改，忽略历史自定义名称。 */
+    val displayName: String get() = defaultGlassesName(purchaseDate)
 }
 
 enum class OpticsField {
@@ -58,11 +59,13 @@ enum class OpticsField {
     NAME, REFRACTIVE_INDEX, WEIGHT, FRAME_MATERIAL, FRAME_NOTE
 }
 
-/** 表单里一只眼的原始输入文本。 */
+/** 表单里一只眼的原始输入文本。sph、cyl 均为绝对值文本（不带正负号）；球镜正负由 hyperopia 决定，柱镜一律按负柱镜保存。 */
 data class EyeInput(
     val sph: String = "",
     val cyl: String = "",
-    val axis: String = ""
+    val axis: String = "",
+    /** 远视勾选：false（默认）按近视保存为负球镜，true 按远视保存为正球镜 */
+    val hyperopia: Boolean = false
 )
 
 data class ExamFormInput(
@@ -171,23 +174,42 @@ private fun isStep(value: Double, step: Double): Boolean {
 fun round2(v: Double): Double = (v * 100).roundToInt() / 100.0
 private fun round1(v: Double): Double = (v * 10).roundToInt() / 10.0
 
+/** 球镜输入：不分正负统一按绝对值解析（0 ~ 20.00，0.25 步进），符号由「远视」勾选决定。 */
 fun parseSph(text: String): Parsed<Double> {
     val t = normalizeText(text)
     if (t.isEmpty()) return fail("请填写球镜度数")
-    val v = t.toDoubleOrNull() ?: return fail("请输入数字，如 -1.25")
+    val raw = t.toDoubleOrNull() ?: return fail("请输入数字，如 1.25")
+    val v = abs(raw)
     if (!isStep(v, 0.25)) return fail("步进为 0.25")
-    if (v < SPH_MIN || v > SPH_MAX) return fail("范围 −20.00 ~ +20.00")
+    if (v > SPH_MAX) return fail("范围 0 ~ 20.00")
     return ok(round2(v))
 }
 
-/** 柱镜原始输入：允许填正值（保存时自动换算为负柱镜）。 */
-fun parseCylRaw(text: String): Parsed<Double> {
+/** 球镜带符号值：勾选远视取正，默认按近视取负；0 不区分正负。 */
+fun signedSph(absValue: Double, hyperopia: Boolean): Double {
+    val v = round2(abs(absValue))
+    return when {
+        v == 0.0 -> 0.0
+        hyperopia -> v
+        else -> -v
+    }
+}
+
+/** 柱镜输入：不分正负统一按绝对值解析（0 ~ 10.00，0.25 步进），保存时一律取负（负柱镜）。 */
+fun parseCyl(text: String): Parsed<Double> {
     val t = normalizeText(text)
     if (t.isEmpty()) return fail("请填写柱镜度数，无散光填 0")
-    val v = t.toDoubleOrNull() ?: return fail("请输入数字，如 -0.50")
+    val raw = t.toDoubleOrNull() ?: return fail("请输入数字，如 0.50")
+    val v = abs(raw)
     if (!isStep(v, 0.25)) return fail("步进为 0.25")
-    if (v < -CYL_ABS_MAX || v > CYL_ABS_MAX) return fail("范围 −10.00 ~ +10.00")
+    if (v > CYL_ABS_MAX) return fail("范围 0 ~ 10.00")
     return ok(round2(v))
+}
+
+/** 柱镜带符号值：一律为负柱镜（0 仍为 0）。 */
+fun negativeCyl(absValue: Double): Double {
+    val v = round2(abs(absValue))
+    return if (v == 0.0) 0.0 else -v
 }
 
 /** 轴位：柱镜为 0 时忽略输入并返回 null；否则必填 1–180 整数，0 按 180 处理。 */
@@ -198,25 +220,6 @@ fun parseAxis(text: String, cylNonZero: Boolean): Parsed<Int?> {
     val i = t.toIntOrNull() ?: return fail("轴位为 1–180 的整数")
     if (i < 0 || i > 180) return fail("轴位范围 1–180")
     return ok(if (i == 0) 180 else i)
-}
-
-/**
- * 等效换算为负柱镜：
- * 原始柱镜 > 0 时，新球镜 = 球镜 + 柱镜，新柱镜 = −柱镜，轴位转置 ±90°（>90 减 90，否则加 90）；
- * 柱镜 = 0 时清空轴位；柱镜 < 0 时原样保留（球镜、柱镜按 0.01 取整）。
- */
-fun transposeToNegativeCylinder(sph: Double, cylRaw: Double, axisRaw: Int?): EyeRx {
-    return when {
-        cylRaw > 0.0 -> {
-            val newAxis = axisRaw?.let { a ->
-                val n = a + 90
-                if (n > 180) n - 180 else n
-            }
-            EyeRx(round2(sph + cylRaw), round2(-cylRaw), newAxis)
-        }
-        cylRaw == 0.0 -> EyeRx(round2(sph), 0.0, null)
-        else -> EyeRx(round2(sph), round2(cylRaw), axisRaw)
-    }
 }
 
 fun parsePd(text: String): Parsed<Double> {
@@ -239,10 +242,10 @@ fun parseSinglePd(text: String, label: String): Parsed<Double?> {
 fun parseWeightG(text: String): Parsed<Double> {
     val t = normalizeText(text)
     if (t.isEmpty()) return fail("请填写整副重量")
-    val v = t.toDoubleOrNull() ?: return fail("请输入数字，如 18.5")
+    val v = t.toDoubleOrNull() ?: return fail("请输入数字，如 18.50")
     if (v < WEIGHT_MIN || v > WEIGHT_MAX) return fail("范围 0 ~ 100 g")
-    if (!isStep(v, 0.1)) return fail("最多保留 1 位小数")
-    return ok(round1(v))
+    if (!isStep(v, 0.01)) return fail("最多保留 2 位小数")
+    return ok(round2(v))
 }
 
 /** 折射率可选；填了就必须在 1.40–1.90 且步进 0.01。 */
@@ -263,7 +266,7 @@ private fun validateEye(input: EyeInput, fields: EyeFields): EyeOutcome {
     val errors = mutableMapOf<OpticsField, String>()
     val sph = parseSph(input.sph)
     if (sph.error != null) errors[fields.sph] = sph.error
-    val cyl = parseCylRaw(input.cyl)
+    val cyl = parseCyl(input.cyl)
     if (cyl.error != null) errors[fields.cyl] = cyl.error
 
     val cylVal = cyl.value
@@ -277,13 +280,12 @@ private fun validateEye(input: EyeInput, fields: EyeFields): EyeOutcome {
         return EyeOutcome(null, errors)
     }
     val rawAxis = if (axisNeeded) axis.value else null
-    val eye = transposeToNegativeCylinder(sph.value, cylVal, rawAxis)
-    if (eye.sph < SPH_MIN || eye.sph > SPH_MAX) {
-        return EyeOutcome(null, mapOf(fields.sph to "换算后球镜超出 ±20.00"))
-    }
-    if (eye.cyl < -CYL_ABS_MAX) {
-        return EyeOutcome(null, mapOf(fields.cyl to "换算后柱镜超出 −10.00"))
-    }
+    // 柱镜一律按负柱镜保存，轴位原样保留，不做正柱镜转置。
+    val eye = EyeRx(
+        sph = signedSph(sph.value, input.hyperopia),
+        cyl = negativeCyl(cylVal),
+        axis = rawAxis
+    )
     return EyeOutcome(eye, emptyMap())
 }
 
@@ -410,16 +412,20 @@ fun formatSigned(v: Double): String {
     }
 }
 
-/** 已有记录回填到表单输入框。 */
+/** 球镜输入框回填：只显示绝对值，不带正负号。 */
+fun formatSphAbs(v: Double): String = "%.2f".format(Locale.US, abs(round2(v)))
+
+/** 已有记录回填到表单输入框：球镜、柱镜都取绝对值，球镜为正时自动勾选远视。 */
 fun EyeRx.toInput(): EyeInput = EyeInput(
-    sph = formatSigned(sph),
-    cyl = formatSigned(cyl),
-    axis = axis?.toString().orEmpty()
+    sph = formatSphAbs(sph),
+    cyl = formatSphAbs(cyl),
+    axis = axis?.toString().orEmpty(),
+    hyperopia = sph > 0.0
 )
 
 fun formatIndex(v: Double): String = "%.2f".format(Locale.US, round2(v))
 
-fun formatWeight(v: Double): String = "%.1f".format(Locale.US, round1(v))
+fun formatWeight(v: Double): String = "%.2f".format(Locale.US, round2(v))
 
 fun formatPd(v: Double): String {
     val r = round1(v)
@@ -446,18 +452,20 @@ fun examSummary(exam: RefractionExam): String =
 
 // ---- 步进（UI ± 按钮用，纯函数） ----
 
+/** 球镜步进：对绝对值做 0.25 步进，返回不带符号的两位小数。 */
 fun stepSph(text: String, delta: Int): String {
-    val cur = normalizeText(text).toDoubleOrNull() ?: 0.0
+    val cur = abs(normalizeText(text).toDoubleOrNull() ?: 0.0)
     val quarters = (cur * 4).roundToInt() + delta
-    val v = (quarters / 4.0).coerceIn(SPH_MIN, SPH_MAX)
-    return formatSigned(v)
+    val v = (quarters / 4.0).coerceIn(0.0, SPH_MAX)
+    return "%.2f".format(Locale.US, v)
 }
 
+/** 柱镜步进：对绝对值做 0.25 步进，返回不带符号的两位小数（保存时按负柱镜处理）。 */
 fun stepCyl(text: String, delta: Int): String {
-    val cur = normalizeText(text).toDoubleOrNull() ?: 0.0
+    val cur = abs(normalizeText(text).toDoubleOrNull() ?: 0.0)
     val quarters = (cur * 4).roundToInt() + delta
-    val v = (quarters / 4.0).coerceIn(-CYL_ABS_MAX, CYL_ABS_MAX)
-    return formatSigned(v)
+    val v = (quarters / 4.0).coerceIn(0.0, CYL_ABS_MAX)
+    return "%.2f".format(Locale.US, v)
 }
 
 fun stepAxis(text: String, delta: Int): String {
@@ -475,14 +483,17 @@ fun stepPd(text: String, delta: Int): String {
 
 // ---- 输入过滤（输入法逐字输入时限制字符） ----
 
-private val SIGNED_DECIMAL = Regex("^[+-]?\\d{0,2}(\\.\\d{0,2})?$")
+private val SPH_ABS_TEXT = Regex("^\\d{0,2}(\\.\\d{0,2})?$")
 private val DIGITS_3 = Regex("^\\d{0,3}$")
 private val DECIMAL_1_INT2 = Regex("^\\d{0,2}(\\.\\d{0,1})?$")
-private val WEIGHT_TEXT = Regex("^\\d{0,3}(\\.\\d{0,1})?$")
+private val WEIGHT_TEXT = Regex("^\\d{0,3}(\\.\\d{0,2})?$")
 private val INDEX_TEXT = Regex("^\\d{0,1}(\\.\\d{0,2})?$")
 
-fun acceptSignedText(text: String): Boolean = text.length <= 7 && SIGNED_DECIMAL.matches(text)
+/** 球镜绝对值输入过滤：只允许数字和小数点，不接受正负号。 */
+fun acceptSphText(text: String): Boolean = text.length <= 5 && SPH_ABS_TEXT.matches(text)
+/** 柱镜绝对值输入过滤：只允许数字和小数点，不接受正负号。 */
+fun acceptCylText(text: String): Boolean = text.length <= 5 && SPH_ABS_TEXT.matches(text)
 fun acceptAxisText(text: String): Boolean = text.length <= 3 && DIGITS_3.matches(text)
 fun acceptPdText(text: String): Boolean = text.length <= 4 && DECIMAL_1_INT2.matches(text)
-fun acceptWeightText(text: String): Boolean = text.length <= 5 && WEIGHT_TEXT.matches(text)
+fun acceptWeightText(text: String): Boolean = text.length <= 6 && WEIGHT_TEXT.matches(text)
 fun acceptIndexText(text: String): Boolean = text.length <= 4 && INDEX_TEXT.matches(text)

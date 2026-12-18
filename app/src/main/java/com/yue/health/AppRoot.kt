@@ -66,6 +66,7 @@ import com.yue.health.feature.cycle.CycleSettingsScreen
 import com.yue.health.feature.optics.ExamEditScreen
 import com.yue.health.feature.optics.ExamListScreen
 import com.yue.health.feature.optics.GlassesEditScreen
+import com.yue.health.feature.optics.GlassesListScreen
 import com.yue.health.feature.optics.OpticsScreen
 import com.yue.health.feature.settings.SettingsScreen
 
@@ -88,6 +89,7 @@ private const val ROUTE_BODY_FIELDS = "body/fields"
 private const val ROUTE_CYCLE_RECORDS = "cycle/records"
 private const val ROUTE_CYCLE_SETTINGS = "cycle/settings"
 private const val ROUTE_OPTICS_EXAMS = "optics/exams"
+private const val ROUTE_OPTICS_GLASSES = "optics/glasses"
 private const val ROUTE_OPTICS_EXAM_EDIT = "optics/exams/edit?examId={examId}"
 private const val ROUTE_OPTICS_GLASSES_EDIT = "optics/glasses/edit?glassesId={glassesId}&examId={examId}"
 
@@ -246,7 +248,21 @@ fun AppRoot(openCycleTabSignal: Int = 0) {
                         onAddExam = {
                             navController.navigate("optics/exams/edit?examId=0") { launchSingleTop = true }
                         },
-                        onOpenExams = { navController.navigate(ROUTE_OPTICS_EXAMS) { launchSingleTop = true } }
+                        onOpenExams = { navController.navigate(ROUTE_OPTICS_EXAMS) { launchSingleTop = true } },
+                        onOpenGlassesRecords = { navController.navigate(ROUTE_OPTICS_GLASSES) { launchSingleTop = true } }
+                    )
+                }
+            }
+            composable(ROUTE_OPTICS_GLASSES) {
+                PageSurface {
+                    GlassesListScreen(
+                        onBack = { navController.popBackStack() },
+                        onAddGlasses = {
+                            navController.navigate("optics/glasses/edit?glassesId=0&examId=0") { launchSingleTop = true }
+                        },
+                        onOpenGlasses = { id ->
+                            navController.navigate("optics/glasses/edit?glassesId=$id&examId=0") { launchSingleTop = true }
+                        }
                     )
                 }
             }
