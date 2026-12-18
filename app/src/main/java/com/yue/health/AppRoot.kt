@@ -7,10 +7,8 @@ import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
@@ -94,23 +92,19 @@ private const val ROUTE_OPTICS_EXAM_EDIT = "optics/exams/edit?examId={examId}"
 private const val ROUTE_OPTICS_GLASSES_EDIT = "optics/glasses/edit?glassesId={glassesId}&examId={examId}"
 
 /**
- * 页面转场（模态卡片风格，与底部弹层一致）。
+ * 页面转场。
  *
- * - 前进：新页从底部 100% 滑上来盖住下页，下页缩到 0.96（300ms，缓入曲线）；
- * - 返回：当前页向下滑出，下页从 0.96 放大恢复（280ms，缓出曲线）；
- *   观感与关闭一个 ModalBottomSheet 相同；
- * - 底部 4 个 Tab 之间切换不走模态动画（方向无意义），改为 100ms 淡出 + 150ms 淡入的轻淡入淡出，
- *   Tab 间按系统返回同样走淡入淡出。
+ * - 前进：二级页从底部 100% 滑上来盖住下页，下页缩到 0.96（300ms）；Tab 间切换为轻淡入淡出；
+ * - 返回：**不做任何动画**，直接瞬间切回上一页（与 StudentInfo 那种 `when(route)` 换页的返回一致），
+ *   包括二级页返回和 Tab 间的系统返回。
  */
 private object PageTransitions {
     private const val PUSH_MS = 300
-    private const val POP_MS = 280
 
-    /** 下层页面（上一页）被上层页面盖住时的缩小比例，返回时恢复到 1。 */
+    /** 下层页面（上一页）被上层页面盖住时的缩小比例。 */
     private const val UNDER_SCALE = 0.96f
 
     private val DecelEasing = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
-    private val AccelEasing = CubicBezierEasing(0.3f, 0f, 0.8f, 0.15f)
 
     private fun AnimatedContentTransitionScope<NavBackStackEntry>.isTabSwitch(): Boolean {
         val tabs = HealthTab.entries.map { it.route }.toSet()
@@ -136,20 +130,27 @@ private object PageTransitions {
         }
     }
 
+    /** 返回：无动画，瞬间显示上一页。 */
     val popEnter: AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition = {
-        if (isTabSwitch()) {
-            TabEnter
-        } else {
-            scaleIn(tween(POP_MS, easing = AccelEasing), initialScale = UNDER_SCALE)
-        }
+        EnterTransition.None
     }
 
+    /** 返回：无动画，当前页瞬间消失。 */
     val popExit: AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition = {
-        if (isTabSwitch()) {
-            TabExit
-        } else {
-            slideOutVertically(tween(POP_MS, easing = AccelEasing)) { it }
-        }
+        ExitTransition.None
+    }
+
+    /**
+     * 侧边手势返回（预测性返回，Android 14+ 手势导航）：也必须显式关闭，
+     * 否则 NavHost 会走默认的 predictivePop 转场（淡入 + 缩到 0.7），
+     * 也就是边滑边缩小的预览动画——点左上角返回没有动画、但手势返回有，就是这个原因。
+     */
+    val predictivePopEnter: AnimatedContentTransitionScope<NavBackStackEntry>.(Int) -> EnterTransition = {
+        EnterTransition.None
+    }
+
+    val predictivePopExit: AnimatedContentTransitionScope<NavBackStackEntry>.(Int) -> ExitTransition = {
+        ExitTransition.None
     }
 }
 
@@ -193,7 +194,9 @@ fun AppRoot(openCycleTabSignal: Int = 0) {
             enterTransition = PageTransitions.enter,
             exitTransition = PageTransitions.exit,
             popEnterTransition = PageTransitions.popEnter,
-            popExitTransition = PageTransitions.popExit
+            popExitTransition = PageTransitions.popExit,
+            predictivePopEnterTransition = PageTransitions.predictivePopEnter,
+            predictivePopExitTransition = PageTransitions.predictivePopExit
         ) {
             composable(HealthTab.BODY.route) {
                 PageSurface {
