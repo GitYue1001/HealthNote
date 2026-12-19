@@ -7,7 +7,7 @@ plugins {
 }
 
 /** 版本号唯一来源：每次交付 versionCode +1，versionName 按 SemVer 递增。 */
-val appVersionName = "1.8.2"
+val appVersionName = "1.9.2"
 
 android {
     namespace = "com.yue.health"
@@ -24,7 +24,7 @@ android {
         applicationId = "com.yue.health"
         minSdk = 26
         targetSdk = 37
-        versionCode = 18
+        versionCode = 21
         versionName = appVersionName
     }
 
@@ -117,6 +117,10 @@ dependencies {
 
     // 药品有效期提醒：每日一次本地检查（无常驻服务）
     implementation("androidx.work:work-runtime-ktx:2.10.0")
+    // 应用锁生物识别：biometric 1.1.0 会传递引入旧版 fragment 1.2.5，
+    // 与 activity 1.13 的 ActivityResult 请求码不兼容（SAF 启动崩溃），需显式抬升 fragment。
+    implementation("androidx.biometric:biometric:1.4.0")
+    implementation("androidx.fragment:fragment:1.9.2")
 
     // 体检报告 PDF：内置查看走系统 PdfRenderer（体积 0），文本提取用 PDFBox-Android（纯 Java）
     implementation("com.tom-roush:pdfbox-android:2.0.27.0")

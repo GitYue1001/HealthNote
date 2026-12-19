@@ -32,12 +32,18 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.yue.health.core.data.SettingsStore
 import com.yue.health.core.design.HealthCard
+import com.yue.health.feature.lock.AppLock
+import com.yue.health.feature.lock.SetPinDialog
+import com.yue.health.feature.lock.VerifyPinDialog
+import com.yue.health.feature.lock.canUseBiometric
 import com.yue.health.feature.med.MedReminderScheduler
 import kotlinx.coroutines.launch
 
@@ -56,6 +62,14 @@ fun SettingsScreen(
     val store = remember { SettingsStore(context) }
     var medReminderEnabled by remember { mutableStateOf(true) }
     var medDays by remember { mutableIntStateOf(SettingsStore.DEFAULT_MED_REMIND_DAYS) }
+    val scope = rememberCoroutineScope()
+    val lockEnabled by AppLock.enabled.collectAsStateWithLifecycle()
+    val biometricOn by AppLock.biometricEnabled.collectAsStateWithLifecycle()
+    val biometricAvailable = remember { canUseBiometric(context) }
+    var showSetFirstPin by remember { mutableStateOf(false) }
+    var showVerifyToDisable by remember { mutableStateOf(false) }
+    var showVerifyToChange by remember { mutableStateOf(false) }
+    var showSetNewPin by remember { mutableStateOf(false) }
 
     // 初始读取药品提醒设置；变更即落库并重排 WorkManager 任务
     LaunchedEffect(Unit) {
@@ -149,6 +163,72 @@ fun SettingsScreen(
             }
 
             HealthCard {
+                Text(text = "安全", style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(4.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("应用锁", style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            text = if (lockEnabled) "已开启：打开应用或从后台返回时需验证 4 位 PIN 码"
+                            else "已关闭：开启后进入应用需输入 4 位 PIN 码",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = scheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = lockEnabled,
+                        onCheckedChange = { wantOn ->
+                            if (wantOn) showSetFirstPin = true else showVerifyToDisable = true
+                        }
+                    )
+                }
+                if (lockEnabled) {
+                    ActionRow(label = "修改 PIN 码", enabled = true, onClick = { showVerifyToChange = true })
+                    Row(
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                "生物识别解锁",
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = if (biometricAvailable) scheme.onSurface else scheme.onSurface.copy(alpha = 0.55f)
+                            )
+                            Text(
+                                text = if (biometricAvailable) "进入应用时优先弹指纹 / 面容，失败可回退 PIN 码"
+                                else "设备未录入指纹 / 人脸，暂时不可用",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = scheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = biometricOn && biometricAvailable,
+                            enabled = biometricAvailable,
+                            onCheckedChange = { on ->
+                                scope.launch { AppLock.setBiometricEnabled(on) }
+                            }
+                        )
+                    }
+                    Text(
+                        text = "PIN 码无法找回：忘记后只能清除应用数据重新开始，数据将无法恢复。",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = scheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 2.dp)
+                    )
+                } else {
+                    Text(
+                        text = "默认关闭，是否开启由你决定；开启后 PIN 码只保存在本机加密存储中。",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = scheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 2.dp)
+                    )
+                }
+            }
+
+            HealthCard {
                 Text(text = "关于与隐私", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(8.dp))
                 InfoRow(label = "应用名称", value = "健康手记")
@@ -180,6 +260,57 @@ fun SettingsScreen(
                 )
             }
         }
+    }
+
+    // 首次开启应用锁：设置 4 位 PIN 码
+    if (showSetFirstPin) {
+        SetPinDialog(
+            title = "设置应用锁 PIN",
+            onDismiss = { showSetFirstPin = false },
+            onDone = { pin ->
+                showSetFirstPin = false
+                scope.launch {
+                    AppLock.setPin(pin)
+                    AppLock.enable()
+                }
+            }
+        )
+    }
+
+    // 关闭应用锁：先验证当前 PIN 码
+    if (showVerifyToDisable) {
+        VerifyPinDialog(
+            title = "关闭应用锁",
+            subtitle = "请先验证当前 4 位 PIN 码",
+            onDismiss = { showVerifyToDisable = false },
+            onVerified = {
+                showVerifyToDisable = false
+                scope.launch { AppLock.disable() }
+            }
+        )
+    }
+
+    // 修改 PIN 码：先验证旧 PIN，再设置新 PIN
+    if (showVerifyToChange) {
+        VerifyPinDialog(
+            title = "修改 PIN 码",
+            subtitle = "请先验证当前 4 位 PIN 码",
+            onDismiss = { showVerifyToChange = false },
+            onVerified = {
+                showVerifyToChange = false
+                showSetNewPin = true
+            }
+        )
+    }
+    if (showSetNewPin) {
+        SetPinDialog(
+            title = "设置新 PIN 码",
+            onDismiss = { showSetNewPin = false },
+            onDone = { pin ->
+                showSetNewPin = false
+                scope.launch { AppLock.setPin(pin) }
+            }
+        )
     }
 }
 

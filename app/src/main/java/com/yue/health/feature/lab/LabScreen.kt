@@ -43,6 +43,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.yue.health.core.design.HealthCard
 import com.yue.health.core.design.InkPillButton
+import com.yue.health.feature.lock.AppLock
 import com.yue.health.core.design.PlainField
 import java.time.LocalDate
 
@@ -57,6 +58,7 @@ fun LabScreen(
     val vm: LabViewModel = viewModel()
     val state by vm.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val locked by AppLock.locked.collectAsStateWithLifecycle()
     var message by remember { mutableStateOf<String?>(null) }
     var pendingUri by remember { mutableStateOf<Uri?>(null) }
     var pendingFileName by remember { mutableStateOf("") }
@@ -168,6 +170,9 @@ fun LabScreen(
         )
     }
 
+    // 锁定时不渲染弹窗：应用锁覆层无法盖住独立 Dialog 窗口，
+    // 从文件选择器返回上锁时避免「报告信息」弹窗浮在锁屏之上；解锁后 pendingUri 仍在，自动弹出。
+    if (!locked) {
     // 导入元信息弹窗（体检日期手动填写 / 机构 / 备注）
     pendingUri?.let { uri ->
         ReportMetaDialog(
@@ -224,6 +229,7 @@ fun LabScreen(
                 TextButton(onClick = { deleting = null }) { Text("取消") }
             }
         )
+    }
     }
 }
 
@@ -316,17 +322,28 @@ private fun LabReportCard(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = report.orgName.ifBlank { report.fileName },
+                    text = report.reportDate.toString(),
                     style = MaterialTheme.typography.bodyLarge,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "体检日期 ${report.reportDate} · ${report.pageCount} 页",
+                    text = "${report.orgName.ifBlank { report.fileName }} · ${report.pageCount} 页",
                     style = MaterialTheme.typography.bodySmall,
-                    color = scheme.onSurfaceVariant
+                    color = scheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
+                if (report.note.isNotBlank()) {
+                    Text(
+                        text = report.note,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = scheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
             IconButton(onClick = onEdit) {
                 Icon(
