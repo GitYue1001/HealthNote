@@ -35,6 +35,7 @@ val FertileCyan = Color(0xFF45BEDC)      // 排卵期
 val BodyTeal = Color(0xFF3F9A8C)         // 身体图表
 val OpticsBlue = Color(0xFF4C7FC4)       // 眼镜
 val LabPurple = Color(0xFF8272AE)        // 体检报告
+val MedAmber = Color(0xFFC97A2B)         // 药品（1.8.0）
 
 // 状态色块内的文字颜色（反白）。青色底浅，用深墨字保证对比度。
 val OnPeriod = Color(0xFFFFFFFF)

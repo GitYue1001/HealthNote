@@ -32,9 +32,26 @@ class SettingsStore(context: Context) {
         }
     }
 
+    /** 药品有效期提醒总开关（默认开）。 */
+    val medReminderEnabled: Flow<Boolean> = appContext.prefsDataStore.data.map { it[MED_REMINDER_ENABLED] ?: true }
+
+    suspend fun setMedReminderEnabled(enabled: Boolean) {
+        appContext.prefsDataStore.edit { it[MED_REMINDER_ENABLED] = enabled }
+    }
+
+    /** 药品临期提醒全局默认提前天数（批次可用 remindDaysBefore 覆盖）。 */
+    val medDefaultRemindDays: Flow<Int> = appContext.prefsDataStore.data.map { it[MED_DEFAULT_REMIND_DAYS] ?: DEFAULT_MED_REMIND_DAYS }
+
+    suspend fun setMedDefaultRemindDays(days: Int) {
+        appContext.prefsDataStore.edit { it[MED_DEFAULT_REMIND_DAYS] = days.coerceIn(1, 365) }
+    }
+
     companion object {
         const val DEFAULT_STEP_GOAL = 8000
+        const val DEFAULT_MED_REMIND_DAYS = 30
         private val STEP_GOAL = intPreferencesKey("step_goal")
         private val REMINDER_FIRED_FOR = stringPreferencesKey("reminder_fired_for")
+        private val MED_REMINDER_ENABLED = androidx.datastore.preferences.core.booleanPreferencesKey("med_reminder_enabled")
+        private val MED_DEFAULT_REMIND_DAYS = intPreferencesKey("med_default_remind_days")
     }
 }

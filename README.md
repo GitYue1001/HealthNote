@@ -2,7 +2,7 @@
 
 纯本地、无账号、无网络权限的个人健康记录 App。需求与设计以 [`docs/健康管理App-需求与实现方案.md`](docs/健康管理App-需求与实现方案.md) 为准；交付与协作约定以 [`docs/CONVENTIONS.md`](docs/CONVENTIONS.md) 为准，版本记录见 [`CHANGELOG.md`](CHANGELOG.md)。
 
-- 包名：`com.yue.health`　应用名：健康手记　当前版本：1.7.1（versionCode 15）
+- 包名：`com.yue.health`　应用名：健康手记　当前版本：1.8.0（versionCode 16）
 - 技术栈：Kotlin 2.4.21 / Jetpack Compose Material 3 / Navigation Compose / Room 2.8.5（KSP）/ DataStore Preferences
 - AGP 9.5.3 + Gradle 9.9.3，minSdk 26 / targetSdk 37 / compileSdk 37.1
 - Manifest 不申请 `INTERNET` 权限：所有数据只在本机
@@ -19,7 +19,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 ```
 
 APK 按版本号自动命名（版本号唯一来源 `app/build.gradle.kts` 的 `appVersionName`）：
-- 实机测试 / 分发：`app/build/outputs/apk/release/HealthNote-<versionName>-android.apk`（当前 `HealthNote-1.7.1-android.apk`；R8 混淆 + 资源压缩，归档模式不再使用 PDFBox 文本提取，体积以构建产物为准；用本机 `~/.android/debug.keystore` 签名，可直接覆盖安装 debug 包且保留数据）。
+- 实机测试 / 分发：`app/build/outputs/apk/release/HealthNote-<versionName>-android.apk`（当前 `HealthNote-1.8.0-android.apk`；R8 混淆 + 资源压缩，归档模式不再使用 PDFBox 文本提取，体积以构建产物为准；用本机 `~/.android/debug.keystore` 签名，可直接覆盖安装 debug 包且保留数据）。
 - 开发调试：`app/build/outputs/apk/debug/HealthNote-<versionName>-android-debug.apk`（约 22MB，未混淆、含 Compose 调试工具，仅用于模拟器/开发）。
 
 每次交付 `versionCode` +1，`versionName` 按 SemVer 递增并同步 `CHANGELOG.md`；当前 159 条 JVM 单测基线只增不减。完整流程见 [`docs/CONVENTIONS.md`](docs/CONVENTIONS.md)。
@@ -41,10 +41,10 @@ APK 按版本号自动命名（版本号唯一来源 `app/build.gradle.kts` 的 
 app/src/main/java/com/yue/health/
   HealthApp.kt                  Application：Room 数据库 + SettingsStore
   MainActivity.kt               入口（edge-to-edge）
-  AppRoot.kt                    4 Tab 底栏（身体/经期/眼镜/体检）+ NavHost + 设置路由
+  AppRoot.kt                    5 Tab 底栏（身体/经期/眼镜/体检/药品）+ NavHost + 设置路由
   core/design/                  Color / Type / Theme / Components（卡片、墨色胶囊按钮）/ Inputs（时间选择、chip、步进器）/
                                 CalendarDatePicker（自绘月历弹窗，左右滑动 / 箭头 / 邻月日期切月，点月份进 MonthPicker）/ MonthPicker（全屏月份选择页，年份不设下限、可一直向上翻）
-  core/db/                      Room 实体、DAO、HealthDatabase（v5，含 v1→v2 身体字段化、v2→v3 手环表删除、v3→v4 体检报告表、v4→v5 定性指标字段）
+  core/db/                      Room 实体、DAO、HealthDatabase（v6，v5→v6 新增药物/批次/过敏/用药日志 4 表；历史见文件内迁移注释）
   core/data/                    SettingsStore（DataStore：stepGoal、reminderFiredFor）
   feature/cycle/                经期模块（M1 已完成）：
     CyclePredictor.kt           CAL-1 纯函数（常量 LUTEAL_DAYS / FERTILE_BEFORE / FERTILE_AFTER / RECENT_CYCLES …）
@@ -82,6 +82,14 @@ app/src/main/java/com/yue/health/
     ReportDetailScreen.kt       报告浏览：整页 PDF 查看器 + 顶部「对比」入口；无指标列表
     CompareScreen.kt            PDF 对比：两栏原件（竖屏上下 / 横屏左右）；进入时右栏自选对比文件，每栏「更换」随时替换
     assets/indicator_dict.json  指标词典与单位换算种子（存量，归档模式不再 seed）
+  feature/med/                  药品与过敏模块（1.8.0）：
+    MedModels.kt                领域模型 + 纯函数：有效期状态（已过期/临期/有效）、药物整体状态、药箱分组排序、过敏原字符串匹配、提醒文案
+    MedRepository.kt            药箱 / 批次 / 过敏 / 用药日志 CRUD 与合并流
+    MedViewModel.kt             药品 Tab 共用 ViewModel（搜索过滤 + 分组排序 + 过敏匹配）
+    MedScreen.kt                药品主页：药箱 / 过敏分段；药箱按已过期→临期→有效分组、搜索；过敏按药物 / 其他分组、重度置顶高亮
+    MedEditScreen.kt            药物编辑页（名称 / 通用名 / 商品名 / 病症用途 / 剂型 / 备注），录入时过敏原命中提示条（不阻止保存）
+    MedDetailScreen.kt          药物详情：批次增改删（有效期日期选择器）、「记一次」用药、日志倒序列表
+    MedReminder.kt              WorkManager 每日检查（对齐 09:00）→ 临期 / 过期合并通知；开机 / 更新重排；设置页总开关与默认提前天数
   feature/settings/             设置页（注：Inputs 等共享组件在 core/design）
 ```
 
@@ -102,5 +110,5 @@ app/src/main/java/com/yue/health/
 | M3 验光与眼镜模块 | ✅ 眼镜主页（当前佩戴主卡 / 未设为当前降级标注 / 全部眼镜列表 / 设为当前 / 删除二次确认 / 底部验光与眼镜记录入口）、眼镜编辑（验光记录带入、步进 + 手输、折射率预设/其他、重量、镜架信息、当前开关）、验光记录列表与编辑（日期限制、左右眼三组数值、双眼/单眼瞳距、机构/验光师/备注、保存后一键生成眼镜草稿）、眼镜记录页；1.1.0 起球镜按绝对值输入、左右眼各带「远视」勾选（默认近视）、重量保留 2 位小数；1.2.0 起眼镜卡片标题直接显示配镜日期且不重复、白色同尺寸最近验光大卡、底部新增眼镜记录入口；1.3.0 起眼镜主页移除「全部眼镜」区块，全部眼镜统一在眼镜记录页查看；1.4.0 起柱镜只填绝对值、一律按负柱镜保存且轴位原样保留（不再做正柱镜转置）；25 个 JVM 单测（模块）；累计 91 个 |
 | M4 手环集成 | ❌ 已于 1.5.0 整体移除（链路体验成本偏高、小米专有指标拿不到），底栏回 3 Tab，方案存档见文档 §5 |
 | M5 体检报告 PDF 模块 | ✅ 1.6.0 起提供导入加密 / 内置查看；1.7.0 起改为归档模式：按体检日期排序、纯 PDF 浏览、双栏 PDF 对比（对比文件自选、每栏可更换）、报告卡片可编辑。识别解析入口已关闭，存量代码与数据保留；累计 159 个 JVM 单测 |
-| M6 药品与过敏模块 | 待开始（药物/批次分离 + WorkManager 有效期提醒 + 过敏记录 + 可选用药日志），原计划 v1.7.0 顺延（该版本已用于体检归档模式） |
+| M6 药品与过敏模块 | ✅ 1.8.0：药物 / 批次分离、药箱按有效期分组、WorkManager 每日临期 / 过期提醒（总开关 + 提前天数可配）、过敏记录（重度置顶、录入药物时过敏原提示）、可选用药日志；底栏 5 Tab；累计 187 个 JVM 单测 |
 | M7 打磨 + 导出备份 + 应用锁 | 待开始 |

@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.Medication
 import androidx.compose.material.icons.rounded.MonitorWeight
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Visibility
@@ -55,6 +56,7 @@ import androidx.navigation.navArgument
 import com.yue.health.core.design.BodyTeal
 import com.yue.health.core.design.HealthCard
 import com.yue.health.core.design.LabPurple
+import com.yue.health.core.design.MedAmber
 import com.yue.health.core.design.OpticsBlue
 import com.yue.health.core.design.PeriodPink
 import com.yue.health.feature.body.BodyFieldManageScreen
@@ -66,6 +68,9 @@ import com.yue.health.feature.cycle.CycleSettingsScreen
 import com.yue.health.feature.lab.CompareScreen
 import com.yue.health.feature.lab.LabScreen
 import com.yue.health.feature.lab.ReportDetailScreen
+import com.yue.health.feature.med.MedDetailScreen
+import com.yue.health.feature.med.MedEditScreen
+import com.yue.health.feature.med.MedScreen
 import com.yue.health.feature.optics.ExamEditScreen
 import com.yue.health.feature.optics.ExamListScreen
 import com.yue.health.feature.optics.GlassesEditScreen
@@ -83,7 +88,8 @@ enum class HealthTab(
     BODY("body", "身体", Icons.Rounded.MonitorWeight, BodyTeal),
     CYCLE("cycle", "经期", Icons.Rounded.WaterDrop, PeriodPink),
     OPTICS("optics", "眼镜", Icons.Rounded.Visibility, OpticsBlue),
-    LAB("lab", "体检", Icons.Rounded.Description, LabPurple)
+    LAB("lab", "体检", Icons.Rounded.Description, LabPurple),
+    MED("med", "药品", Icons.Rounded.Medication, MedAmber)
 }
 
 private const val ROUTE_SETTINGS = "settings"
@@ -97,6 +103,8 @@ private const val ROUTE_OPTICS_EXAM_EDIT = "optics/exams/edit?examId={examId}"
 private const val ROUTE_OPTICS_GLASSES_EDIT = "optics/glasses/edit?glassesId={glassesId}&examId={examId}"
 private const val ROUTE_LAB_REPORT = "lab/report/{reportId}?page={page}"
 private const val ROUTE_LAB_COMPARE = "lab/compare/{reportId}"
+private const val ROUTE_MED_DETAIL = "med/detail/{medicationId}"
+private const val ROUTE_MED_EDIT = "med/edit?medicationId={medicationId}"
 
 /**
  * 页面转场。
@@ -360,6 +368,44 @@ fun AppRoot(openCycleTabSignal: Int = 0) {
                     SettingsScreen(
                         onBack = { navController.popBackStack() },
                         onOpenCycleSettings = { navController.navigate(ROUTE_CYCLE_SETTINGS) { launchSingleTop = true } }
+                    )
+                }
+            }
+            composable(HealthTab.MED.route) {
+                PageSurface {
+                    MedScreen(
+                        onOpenSettings = { navController.navigate(ROUTE_SETTINGS) { launchSingleTop = true } },
+                        onOpenMedication = { id ->
+                            navController.navigate("med/detail/$id") { launchSingleTop = true }
+                        },
+                        onAddMedication = {
+                            navController.navigate("med/edit?medicationId=0") { launchSingleTop = true }
+                        }
+                    )
+                }
+            }
+            composable(
+                route = ROUTE_MED_DETAIL,
+                arguments = listOf(navArgument("medicationId") { type = NavType.LongType })
+            ) { entry ->
+                PageSurface {
+                    MedDetailScreen(
+                        medicationId = entry.arguments?.getLong("medicationId") ?: 0L,
+                        onBack = { navController.popBackStack() },
+                        onEditMedication = { id ->
+                            navController.navigate("med/edit?medicationId=$id") { launchSingleTop = true }
+                        }
+                    )
+                }
+            }
+            composable(
+                route = ROUTE_MED_EDIT,
+                arguments = listOf(navArgument("medicationId") { type = NavType.LongType; defaultValue = 0L })
+            ) { entry ->
+                PageSurface {
+                    MedEditScreen(
+                        medicationId = entry.arguments?.getLong("medicationId") ?: 0L,
+                        onBack = { navController.popBackStack() }
                     )
                 }
             }

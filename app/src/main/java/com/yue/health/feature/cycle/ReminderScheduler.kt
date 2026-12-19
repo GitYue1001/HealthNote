@@ -195,6 +195,8 @@ class ReminderBootReceiver : BroadcastReceiver() {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 ReminderScheduler.reschedule(appContext)
+                // 药品有效期提醒（WorkManager）同样随开机 / 更新重排
+                com.yue.health.feature.med.MedReminderScheduler.schedule(appContext)
             } finally {
                 pendingResult.finish()
             }

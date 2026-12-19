@@ -22,14 +22,24 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.yue.health.core.data.SettingsStore
 import com.yue.health.core.design.HealthCard
+import com.yue.health.feature.med.MedReminderScheduler
+import kotlinx.coroutines.launch
 
 @Composable
 fun SettingsScreen(
@@ -43,6 +53,17 @@ fun SettingsScreen(
         }.getOrNull() ?: "1.0.0"
     }
     val scheme = MaterialTheme.colorScheme
+    val store = remember { SettingsStore(context) }
+    var medReminderEnabled by remember { mutableStateOf(true) }
+    var medDays by remember { mutableIntStateOf(SettingsStore.DEFAULT_MED_REMIND_DAYS) }
+
+    // 初始读取药品提醒设置；变更即落库并重排 WorkManager 任务
+    LaunchedEffect(Unit) {
+        store.medReminderEnabled.collect { medReminderEnabled = it }
+    }
+    LaunchedEffect(Unit) {
+        store.medDefaultRemindDays.collect { medDays = it }
+    }
 
     Column(
         modifier = Modifier
@@ -69,6 +90,62 @@ fun SettingsScreen(
                 Text(text = "提醒与数据源", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(4.dp))
                 ActionRow(label = "经期提醒", enabled = true, onClick = onOpenCycleSettings)
+                Spacer(Modifier.height(4.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("药品有效期提醒", style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            text = "每天上午 9 点前后本地检查临期 / 过期批次",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = scheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = medReminderEnabled,
+                        onCheckedChange = { enabled ->
+                            medReminderEnabled = enabled
+                            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                                store.setMedReminderEnabled(enabled)
+                                MedReminderScheduler.schedule(context)
+                            }
+                        }
+                    )
+                }
+                if (medReminderEnabled) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "默认提前天数",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = scheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f)
+                        )
+                        TextButton(
+                            onClick = {
+                                val next = (medDays - 5).coerceAtLeast(1)
+                                medDays = next
+                                kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                                    store.setMedDefaultRemindDays(next)
+                                }
+                            }
+                        ) { Text("−5") }
+                        Text(text = "$medDays 天", style = MaterialTheme.typography.bodyLarge)
+                        TextButton(
+                            onClick = {
+                                val next = (medDays + 5).coerceAtMost(365)
+                                medDays = next
+                                kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                                    store.setMedDefaultRemindDays(next)
+                                }
+                            }
+                        ) { Text("+5") }
+                    }
+                }
             }
 
             HealthCard {

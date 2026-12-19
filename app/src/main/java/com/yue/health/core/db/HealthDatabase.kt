@@ -18,9 +18,13 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         LabReportEntity::class,
         LabIndicatorEntity::class,
         IndicatorDictEntity::class,
-        UnitConvEntity::class
+        UnitConvEntity::class,
+        MedicationEntity::class,
+        MedicationBatchEntity::class,
+        AllergyRecordEntity::class,
+        MedicationLogEntity::class
     ],
-    version = 5,
+    version = 6,
     exportSchema = false
 )
 abstract class HealthDatabase : RoomDatabase() {
@@ -28,6 +32,7 @@ abstract class HealthDatabase : RoomDatabase() {
     abstract fun bodyDao(): BodyDao
     abstract fun opticsDao(): OpticsDao
     abstract fun labDao(): LabDao
+    abstract fun medDao(): MedDao
 
     companion object {
         /** 预设字段 id 固定为 ordinal + 1，与迁移 SQL 中的 fieldId 对应。 */
@@ -126,6 +131,77 @@ abstract class HealthDatabase : RoomDatabase() {
             )
         """.trimIndent()
 
+        private val CREATE_MEDICATION_SQL = """
+            CREATE TABLE IF NOT EXISTS `t_medication` (
+                `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                `name` TEXT NOT NULL,
+                `genericName` TEXT NOT NULL,
+                `brandName` TEXT NOT NULL,
+                `usageDesc` TEXT NOT NULL,
+                `dosageForm` TEXT NOT NULL,
+                `note` TEXT NOT NULL,
+                `createdAt` INTEGER NOT NULL,
+                `updatedAt` INTEGER NOT NULL
+            )
+        """.trimIndent()
+
+        private val CREATE_MEDICATION_BATCH_SQL = """
+            CREATE TABLE IF NOT EXISTS `t_medication_batch` (
+                `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                `medicationId` INTEGER NOT NULL,
+                `quantity` REAL NOT NULL,
+                `unit` TEXT NOT NULL,
+                `expiryDate` TEXT NOT NULL,
+                `purchaseDate` TEXT NOT NULL,
+                `storageLocation` TEXT NOT NULL,
+                `remindDaysBefore` INTEGER NOT NULL,
+                `note` TEXT NOT NULL,
+                `createdAt` INTEGER NOT NULL,
+                `updatedAt` INTEGER NOT NULL,
+                FOREIGN KEY(`medicationId`) REFERENCES `t_medication`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+            )
+        """.trimIndent()
+
+        private val CREATE_ALLERGY_SQL = """
+            CREATE TABLE IF NOT EXISTS `t_allergy_record` (
+                `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                `type` TEXT NOT NULL,
+                `allergen` TEXT NOT NULL,
+                `reaction` TEXT NOT NULL,
+                `severity` TEXT NOT NULL,
+                `confirmedDate` TEXT NOT NULL,
+                `note` TEXT NOT NULL,
+                `createdAt` INTEGER NOT NULL
+            )
+        """.trimIndent()
+
+        private val CREATE_MEDICATION_LOG_SQL = """
+            CREATE TABLE IF NOT EXISTS `t_medication_log` (
+                `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                `medicationId` INTEGER NOT NULL,
+                `batchId` INTEGER NOT NULL,
+                `takenAt` INTEGER NOT NULL,
+                `dose` TEXT NOT NULL,
+                `note` TEXT NOT NULL,
+                `createdAt` INTEGER NOT NULL,
+                FOREIGN KEY(`medicationId`) REFERENCES `t_medication`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+            )
+        """.trimIndent()
+
+        /**
+         * v5 → v6：药品与过敏模块（1.8.0），新增药物 / 批次 / 过敏 / 用药日志 4 张表（纯新增）。
+         */
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(CREATE_MEDICATION_SQL)
+                db.execSQL(CREATE_MEDICATION_BATCH_SQL)
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_t_medication_batch_medicationId` ON `t_medication_batch` (`medicationId`)")
+                db.execSQL(CREATE_ALLERGY_SQL)
+                db.execSQL(CREATE_MEDICATION_LOG_SQL)
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_t_medication_log_medicationId_takenAt` ON `t_medication_log` (`medicationId`, `takenAt`)")
+            }
+        }
+
         /**
          * v4 → v5：指标新增 textValue 列，承载「阴性/阳性」等定性结果（1.6.5）。
          */
@@ -214,7 +290,7 @@ abstract class HealthDatabase : RoomDatabase() {
                     HealthDatabase::class.java,
                     "health.db"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                     .addCallback(seedCallback)
                     .build()
                     .also { instance = it }

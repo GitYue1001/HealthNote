@@ -7,7 +7,7 @@ plugins {
 }
 
 /** 版本号唯一来源：每次交付 versionCode +1，versionName 按 SemVer 递增。 */
-val appVersionName = "1.7.1"
+val appVersionName = "1.8.0"
 
 android {
     namespace = "com.yue.health"
@@ -24,7 +24,7 @@ android {
         applicationId = "com.yue.health"
         minSdk = 26
         targetSdk = 37
-        versionCode = 15
+        versionCode = 16
         versionName = appVersionName
     }
 
@@ -114,6 +114,9 @@ dependencies {
     ksp("androidx.room:room-compiler:2.8.5")
 
     implementation("androidx.datastore:datastore-preferences:1.3.0")
+
+    // 药品有效期提醒：每日一次本地检查（无常驻服务）
+    implementation("androidx.work:work-runtime-ktx:2.10.0")
 
     // 体检报告 PDF：内置查看走系统 PdfRenderer（体积 0），文本提取用 PDFBox-Android（纯 Java）
     implementation("com.tom-roush:pdfbox-android:2.0.27.0")

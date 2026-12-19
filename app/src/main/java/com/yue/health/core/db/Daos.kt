@@ -194,3 +194,70 @@ interface LabDao {
     @Insert
     suspend fun insertConvAll(entries: List<UnitConvEntity>)
 }
+
+@Dao
+interface MedDao {
+    // ---- 药物 ----
+    @Query("SELECT * FROM t_medication ORDER BY updatedAt DESC, id DESC")
+    fun observeMedications(): Flow<List<MedicationEntity>>
+
+    @Query("SELECT * FROM t_medication WHERE id = :id")
+    suspend fun getMedicationById(id: Long): MedicationEntity?
+
+    @Insert
+    suspend fun insertMedication(med: MedicationEntity): Long
+
+    @Update
+    suspend fun updateMedication(med: MedicationEntity)
+
+    @Query("DELETE FROM t_medication WHERE id = :id")
+    suspend fun deleteMedicationById(id: Long)
+
+    @Query("SELECT * FROM t_medication")
+    suspend fun getAllMedications(): List<MedicationEntity>
+
+    // ---- 批次 ----
+    @Query("SELECT * FROM t_medication_batch WHERE medicationId = :medicationId ORDER BY expiryDate ASC, id ASC")
+    fun observeBatchesOf(medicationId: Long): Flow<List<MedicationBatchEntity>>
+
+    @Query("SELECT * FROM t_medication_batch ORDER BY expiryDate ASC, id ASC")
+    fun observeAllBatches(): Flow<List<MedicationBatchEntity>>
+
+    @Query("SELECT * FROM t_medication_batch ORDER BY expiryDate ASC, id ASC")
+    suspend fun getAllBatches(): List<MedicationBatchEntity>
+
+    @Insert
+    suspend fun insertBatch(batch: MedicationBatchEntity): Long
+
+    @Update
+    suspend fun updateBatch(batch: MedicationBatchEntity)
+
+    @Query("DELETE FROM t_medication_batch WHERE id = :id")
+    suspend fun deleteBatchById(id: Long)
+
+    // ---- 过敏 ----
+    @Query("SELECT * FROM t_allergy_record ORDER BY createdAt DESC, id DESC")
+    fun observeAllergies(): Flow<List<AllergyRecordEntity>>
+
+    @Query("SELECT * FROM t_allergy_record")
+    suspend fun getAllAllergies(): List<AllergyRecordEntity>
+
+    @Insert
+    suspend fun insertAllergy(record: AllergyRecordEntity): Long
+
+    @Update
+    suspend fun updateAllergy(record: AllergyRecordEntity)
+
+    @Query("DELETE FROM t_allergy_record WHERE id = :id")
+    suspend fun deleteAllergyById(id: Long)
+
+    // ---- 用药日志 ----
+    @Query("SELECT * FROM t_medication_log WHERE medicationId = :medicationId ORDER BY takenAt DESC, id DESC")
+    fun observeLogsOf(medicationId: Long): Flow<List<MedicationLogEntity>>
+
+    @Insert
+    suspend fun insertLog(log: MedicationLogEntity): Long
+
+    @Query("DELETE FROM t_medication_log WHERE id = :id")
+    suspend fun deleteLogById(id: Long)
+}

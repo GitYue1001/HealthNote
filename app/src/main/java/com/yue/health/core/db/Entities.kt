@@ -228,3 +228,86 @@ data class UnitConvEntity(
     val factor: Double,
     val scopeCode: String = ""
 )
+
+// ---------------- 模块六：药品与过敏（v1.8.0） ----------------
+
+/** 药物条目：一个药物可有多个批次（t_medication_batch）。 */
+@Entity(tableName = "t_medication")
+data class MedicationEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val genericName: String = "",
+    val brandName: String = "",
+    /** 病症用途（如「细菌感染」），用于搜索与过敏原匹配。 */
+    val usageDesc: String = "",
+    /** 片剂 / 胶囊 / 颗粒 / 液体 / 外用 / 其他 */
+    val dosageForm: String = "",
+    val note: String = "",
+    val createdAt: Long = System.currentTimeMillis(),
+    val updatedAt: Long = System.currentTimeMillis()
+)
+
+/** 批次：有效期是提醒的依据；一药多批次。 */
+@Entity(
+    tableName = "t_medication_batch",
+    indices = [Index(value = ["medicationId"])],
+    foreignKeys = [ForeignKey(
+        entity = MedicationEntity::class,
+        parentColumns = ["id"],
+        childColumns = ["medicationId"],
+        onDelete = ForeignKey.CASCADE
+    )]
+)
+data class MedicationBatchEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val medicationId: Long,
+    val quantity: Double = 0.0,
+    val unit: String = "",
+    /** 有效期（ISO，yyyy-MM-dd），必填。 */
+    val expiryDate: String,
+    val purchaseDate: String = "",
+    val storageLocation: String = "",
+    /** 临期提醒提前天数；0 表示沿用全局默认。 */
+    val remindDaysBefore: Int = 0,
+    val note: String = "",
+    val createdAt: Long = System.currentTimeMillis(),
+    val updatedAt: Long = System.currentTimeMillis()
+)
+
+/** 过敏记录：药物过敏与其他过敏同表，按 type 区分筛选。 */
+@Entity(tableName = "t_allergy_record")
+data class AllergyRecordEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    /** DRUG / FOOD / ENVIRONMENT / OTHER */
+    val type: String,
+    val allergen: String,
+    val reaction: String = "",
+    /** MILD / MODERATE / SEVERE / SHOCK */
+    val severity: String,
+    /** 确认时间（ISO，yyyy-MM-dd，可为空表示不确定）。 */
+    val confirmedDate: String = "",
+    val note: String = "",
+    val createdAt: Long = System.currentTimeMillis()
+)
+
+/** 用药日志：可选功能，记录某批次的一次用药。 */
+@Entity(
+    tableName = "t_medication_log",
+    indices = [Index(value = ["medicationId", "takenAt"])],
+    foreignKeys = [ForeignKey(
+        entity = MedicationEntity::class,
+        parentColumns = ["id"],
+        childColumns = ["medicationId"],
+        onDelete = ForeignKey.CASCADE
+    )]
+)
+data class MedicationLogEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val medicationId: Long,
+    val batchId: Long = 0,
+    /** 服药时间（epoch 毫秒）。 */
+    val takenAt: Long = System.currentTimeMillis(),
+    val dose: String = "",
+    val note: String = "",
+    val createdAt: Long = System.currentTimeMillis()
+)
