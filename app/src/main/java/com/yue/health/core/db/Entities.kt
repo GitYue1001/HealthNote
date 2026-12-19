@@ -142,3 +142,89 @@ data class GlassesEntity(
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis()
 )
+
+// ---------------- 模块五：体检报告（v1.6.0） ----------------
+
+/** 一份体检报告：原始 PDF 加密存私有目录，结构化指标存 t_lab_indicator。 */
+@Entity(tableName = "t_lab_report")
+data class LabReportEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val fileName: String,
+    /** SHA-256，用于防重复导入。 */
+    val fileHash: String,
+    /** 加密 PDF 在私有目录下的绝对路径。 */
+    val pdfPath: String,
+    val importAt: Long = System.currentTimeMillis(),
+    /** 报告日期（ISO，yyyy-MM-dd）。 */
+    val reportDate: String,
+    val orgName: String = "",
+    val note: String = "",
+    val pageCount: Int = 0,
+    /** PENDING / TEXT_OK / SCANNED / PARSE_FAILED */
+    val parseStatus: String = "PENDING"
+)
+
+/** 报告中的单个指标；参考范围按本报告独立保存，不用新报告覆盖。 */
+@Entity(
+    tableName = "t_lab_indicator",
+    indices = [Index(value = ["reportId"])],
+    foreignKeys = [ForeignKey(
+        entity = LabReportEntity::class,
+        parentColumns = ["id"],
+        childColumns = ["reportId"],
+        onDelete = ForeignKey.CASCADE
+    )]
+)
+data class LabIndicatorEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val reportId: Long,
+    /** 归一后的词典 code；未归一时为 null，用 rawName 展示。 */
+    val standardKey: String? = null,
+    val rawName: String,
+    val value: Double,
+    val unit: String,
+    val refLow: Double? = null,
+    val refHigh: Double? = null,
+    /** 报告原文里的参考范围片段（如「3.9-6.1 mmol/L」）。 */
+    val refText: String? = null,
+    /** 报告自带异常标记（↑/↓/H/L）：true=异常；null=报告未标。 */
+    val abnormalFlag: Boolean? = null,
+    /** 无报告标记时按参考范围推断，展示时须注明「按参考范围推断」。 */
+    val abnormalInferred: Boolean = false,
+    val category: String = "",
+    /** PENDING（提取待确认）/ CONFIRMED */
+    val status: String = "PENDING",
+    /** 来源页码（从 1 开始），便于回跳原始 PDF。 */
+    val sourcePage: Int? = null,
+    /** 提取时的原始文本片段，供追溯。 */
+    val rawSnippet: String? = null,
+    /** 识别置信度（如可得）；规则解析暂无置信度，保留字段。 */
+    val confidence: Float? = null,
+    /** 定性结果（阴性/阳性等）；非空时展示此文本而非数值。 */
+    val textValue: String? = null,
+    val updatedAt: Long = System.currentTimeMillis()
+)
+
+/** 指标词典：标准名 + 别名（逗号分隔）+ 默认单位 + 分类；首启从 assets JSON seed。 */
+@Entity(tableName = "t_indicator_dict")
+data class IndicatorDictEntity(
+    @PrimaryKey val code: String,
+    val standardName: String,
+    val aliases: String,
+    val defaultUnit: String,
+    val category: String
+)
+
+/**
+ * 单位换算表：to = from × factor。
+ * scopeCode 为空表示通用换算；否则仅对指定标准指标 code 生效
+ * （mmol/L → mg/dL 的系数随分析物不同：血糖 ×18、总胆固醇 ×38.67、甘油三酯 ×88.57）。
+ */
+@Entity(tableName = "t_unit_conv")
+data class UnitConvEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val fromUnit: String,
+    val toUnit: String,
+    val factor: Double,
+    val scopeCode: String = ""
+)

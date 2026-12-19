@@ -24,6 +24,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -33,9 +35,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.foundation.text.KeyboardOptions
 import java.time.LocalTime
 
 /** 时间选择弹窗（24 小时制）。日期选择见 CalendarDatePicker.kt 的 HealthDatePickerDialog。 */
@@ -207,5 +211,60 @@ fun SelectableRow(
             tint = scheme.onSurfaceVariant,
             modifier = Modifier.size(20.dp)
         )
+    }
+}
+
+/** 普通文本 / 数字输入框（带单位后缀、可选说明与错误提示）；各模块共用。 */
+@Composable
+fun PlainField(
+    label: String,
+    value: String,
+    onChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    unit: String? = null,
+    placeholder: String? = null,
+    error: String? = null,
+    keyboardType: KeyboardType = KeyboardType.Text,
+    singleLine: Boolean = true,
+    maxLines: Int = if (singleLine) 1 else 4,
+    supporting: String? = null,
+    enabled: Boolean = true,
+    maxLength: Int = 200
+) {
+    val scheme = MaterialTheme.colorScheme
+    Column(modifier = modifier) {
+        OutlinedTextField(
+            value = value,
+            onValueChange = { if (it.length <= maxLength) onChange(it) },
+            modifier = Modifier.fillMaxWidth(),
+            enabled = enabled,
+            singleLine = singleLine,
+            isError = error != null,
+            label = { Text(label, style = MaterialTheme.typography.bodySmall) },
+            placeholder = placeholder?.let { { Text(it, style = MaterialTheme.typography.bodyMedium) } },
+            suffix = unit?.let { { Text(it, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant) } },
+            keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+            shape = RoundedCornerShape(12.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = scheme.onSurface,
+                unfocusedBorderColor = scheme.outline
+            )
+        )
+        if (supporting != null) {
+            Text(
+                text = supporting,
+                style = MaterialTheme.typography.bodySmall,
+                color = scheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 12.dp, top = 2.dp)
+            )
+        }
+        if (error != null) {
+            Text(
+                text = error,
+                style = MaterialTheme.typography.bodySmall,
+                color = scheme.error,
+                modifier = Modifier.padding(start = 12.dp, top = 2.dp)
+            )
+        }
     }
 }

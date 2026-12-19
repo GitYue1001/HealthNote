@@ -21,11 +21,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.MonitorWeight
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.WaterDrop
-import androidx.compose.material.icons.rounded.Watch
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -54,6 +54,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.yue.health.core.design.BodyTeal
 import com.yue.health.core.design.HealthCard
+import com.yue.health.core.design.LabPurple
 import com.yue.health.core.design.OpticsBlue
 import com.yue.health.core.design.PeriodPink
 import com.yue.health.feature.body.BodyFieldManageScreen
@@ -62,6 +63,9 @@ import com.yue.health.feature.body.BodyTrendScreen
 import com.yue.health.feature.cycle.CycleRecordListScreen
 import com.yue.health.feature.cycle.CycleScreen
 import com.yue.health.feature.cycle.CycleSettingsScreen
+import com.yue.health.feature.lab.CompareScreen
+import com.yue.health.feature.lab.LabScreen
+import com.yue.health.feature.lab.ReportDetailScreen
 import com.yue.health.feature.optics.ExamEditScreen
 import com.yue.health.feature.optics.ExamListScreen
 import com.yue.health.feature.optics.GlassesEditScreen
@@ -69,7 +73,7 @@ import com.yue.health.feature.optics.GlassesListScreen
 import com.yue.health.feature.optics.OpticsScreen
 import com.yue.health.feature.settings.SettingsScreen
 
-/** 底部 3 个 Tab，顺序：身体 / 经期 / 眼镜，默认进「身体」。 */
+/** 底部 4 个 Tab，顺序：身体 / 经期 / 眼镜 / 体检，默认进「身体」。 */
 enum class HealthTab(
     val route: String,
     val label: String,
@@ -78,7 +82,8 @@ enum class HealthTab(
 ) {
     BODY("body", "身体", Icons.Rounded.MonitorWeight, BodyTeal),
     CYCLE("cycle", "经期", Icons.Rounded.WaterDrop, PeriodPink),
-    OPTICS("optics", "眼镜", Icons.Rounded.Visibility, OpticsBlue)
+    OPTICS("optics", "眼镜", Icons.Rounded.Visibility, OpticsBlue),
+    LAB("lab", "体检", Icons.Rounded.Description, LabPurple)
 }
 
 private const val ROUTE_SETTINGS = "settings"
@@ -90,6 +95,8 @@ private const val ROUTE_OPTICS_EXAMS = "optics/exams"
 private const val ROUTE_OPTICS_GLASSES = "optics/glasses"
 private const val ROUTE_OPTICS_EXAM_EDIT = "optics/exams/edit?examId={examId}"
 private const val ROUTE_OPTICS_GLASSES_EDIT = "optics/glasses/edit?glassesId={glassesId}&examId={examId}"
+private const val ROUTE_LAB_REPORT = "lab/report/{reportId}?page={page}"
+private const val ROUTE_LAB_COMPARE = "lab/compare"
 
 /**
  * 页面转场。
@@ -305,6 +312,42 @@ fun AppRoot(openCycleTabSignal: Int = 0) {
                             navController.navigate("optics/glasses/edit?glassesId=0&examId=$id") {
                                 launchSingleTop = true
                             }
+                        }
+                    )
+                }
+            }
+            composable(HealthTab.LAB.route) {
+                PageSurface {
+                    LabScreen(
+                        onOpenSettings = { navController.navigate(ROUTE_SETTINGS) { launchSingleTop = true } },
+                        onOpenReport = { id ->
+                            navController.navigate("lab/report/$id?page=0") { launchSingleTop = true }
+                        },
+                        onOpenCompare = { navController.navigate(ROUTE_LAB_COMPARE) { launchSingleTop = true } }
+                    )
+                }
+            }
+            composable(
+                route = ROUTE_LAB_REPORT,
+                arguments = listOf(
+                    navArgument("reportId") { type = NavType.LongType },
+                    navArgument("page") { type = NavType.IntType; defaultValue = 0 }
+                )
+            ) { entry ->
+                PageSurface {
+                    ReportDetailScreen(
+                        reportId = entry.arguments?.getLong("reportId") ?: 0L,
+                        initialPage = (entry.arguments?.getInt("page") ?: 1) - 1,
+                        onBack = { navController.popBackStack() }
+                    )
+                }
+            }
+            composable(ROUTE_LAB_COMPARE) {
+                PageSurface {
+                    CompareScreen(
+                        onBack = { navController.popBackStack() },
+                        onOpenCell = { reportId, page0 ->
+                            navController.navigate("lab/report/$reportId?page=${page0 + 1}") { launchSingleTop = true }
                         }
                     )
                 }

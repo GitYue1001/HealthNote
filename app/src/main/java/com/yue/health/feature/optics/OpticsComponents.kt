@@ -38,6 +38,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.yue.health.core.design.ChoiceChip
+import com.yue.health.core.design.PlainField
 import com.yue.health.core.design.HealthCard
 import com.yue.health.core.design.OpticsBlue
 
@@ -157,61 +158,6 @@ fun StepField(
                 color = scheme.error,
                 style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.padding(start = 42.dp, top = 2.dp, end = 4.dp)
-            )
-        }
-    }
-}
-
-/** 普通文本 / 数字输入框（带单位后缀、可选说明与错误提示）。 */
-@Composable
-fun PlainField(
-    label: String,
-    value: String,
-    onChange: (String) -> Unit,
-    modifier: Modifier = Modifier,
-    unit: String? = null,
-    placeholder: String? = null,
-    error: String? = null,
-    keyboardType: KeyboardType = KeyboardType.Text,
-    singleLine: Boolean = true,
-    maxLines: Int = if (singleLine) 1 else 4,
-    supporting: String? = null,
-    enabled: Boolean = true,
-    maxLength: Int = 200
-) {
-    val scheme = MaterialTheme.colorScheme
-    Column(modifier = modifier) {
-        OutlinedTextField(
-            value = value,
-            onValueChange = { if (it.length <= maxLength) onChange(it) },
-            modifier = Modifier.fillMaxWidth(),
-            enabled = enabled,
-            singleLine = singleLine,
-            isError = error != null,
-            label = { Text(label, style = MaterialTheme.typography.bodySmall) },
-            placeholder = placeholder?.let { { Text(it, style = MaterialTheme.typography.bodyMedium) } },
-            suffix = unit?.let { { Text(it, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant) } },
-            keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
-            shape = RoundedCornerShape(12.dp),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = scheme.onSurface,
-                unfocusedBorderColor = scheme.outline
-            )
-        )
-        if (supporting != null) {
-            Text(
-                text = supporting,
-                style = MaterialTheme.typography.bodySmall,
-                color = scheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 12.dp, top = 2.dp)
-            )
-        }
-        if (error != null) {
-            Text(
-                text = error,
-                color = scheme.error,
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.padding(start = 12.dp, top = 2.dp)
             )
         }
     }

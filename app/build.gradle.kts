@@ -7,7 +7,7 @@ plugins {
 }
 
 /** 版本号唯一来源：每次交付 versionCode +1，versionName 按 SemVer 递增。 */
-val appVersionName = "1.5.0"
+val appVersionName = "1.6.5"
 
 android {
     namespace = "com.yue.health"
@@ -15,11 +15,16 @@ android {
     compileSdk = 37
     compileSdkMinor = 1
 
+    testOptions {
+        // PDFBox-Android 静态块会调用 android.util.Log；JVM 单测放行 stub 默认值
+        unitTests.isReturnDefaultValues = true
+    }
+
     defaultConfig {
         applicationId = "com.yue.health"
         minSdk = 26
         targetSdk = 37
-        versionCode = 7
+        versionCode = 13
         versionName = appVersionName
     }
 
@@ -109,6 +114,9 @@ dependencies {
     ksp("androidx.room:room-compiler:2.8.5")
 
     implementation("androidx.datastore:datastore-preferences:1.3.0")
+
+    // 体检报告 PDF：内置查看走系统 PdfRenderer（体积 0），文本提取用 PDFBox-Android（纯 Java）
+    implementation("com.tom-roush:pdfbox-android:2.0.27.0")
 
     testImplementation("junit:junit:4.13.2")
 

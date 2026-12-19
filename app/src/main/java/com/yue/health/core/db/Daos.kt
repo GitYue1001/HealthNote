@@ -123,3 +123,74 @@ interface OpticsDao {
     @Query("UPDATE glasses SET isCurrent = 1, updatedAt = :now WHERE id = :id")
     suspend fun setCurrent(id: Long, now: Long)
 }
+
+@Dao
+interface LabDao {
+    // ---- 报告 ----
+    @Query("SELECT * FROM t_lab_report ORDER BY reportDate DESC, id DESC")
+    fun observeReports(): Flow<List<LabReportEntity>>
+
+    @Query("SELECT * FROM t_lab_report WHERE id = :id")
+    suspend fun getReportById(id: Long): LabReportEntity?
+
+    @Query("SELECT * FROM t_lab_report WHERE fileHash = :hash LIMIT 1")
+    suspend fun getReportByHash(hash: String): LabReportEntity?
+
+    @Insert
+    suspend fun insertReport(report: LabReportEntity): Long
+
+    @Update
+    suspend fun updateReport(report: LabReportEntity)
+
+    @Query("DELETE FROM t_lab_report WHERE id = :id")
+    suspend fun deleteReportById(id: Long)
+
+    // ---- 指标 ----
+    @Query("SELECT * FROM t_lab_indicator WHERE reportId = :reportId ORDER BY sourcePage ASC, id ASC")
+    fun observeIndicators(reportId: Long): Flow<List<LabIndicatorEntity>>
+
+    @Query("SELECT * FROM t_lab_indicator WHERE reportId = :reportId ORDER BY sourcePage ASC, id ASC")
+    suspend fun getIndicators(reportId: Long): List<LabIndicatorEntity>
+
+    @Query("SELECT * FROM t_lab_indicator WHERE id = :id")
+    suspend fun getIndicatorById(id: Long): LabIndicatorEntity?
+
+    @Query("SELECT * FROM t_lab_indicator WHERE reportId IN (:reportIds)")
+    suspend fun getIndicatorsOfReports(reportIds: List<Long>): List<LabIndicatorEntity>
+
+    /** 词典回填用：所有「待确认」指标（含已归一但可能误归一的），词典升级后重归一；已确认行不动。 */
+    @Query("SELECT * FROM t_lab_indicator WHERE status = 'PENDING'")
+    suspend fun getPendingIndicators(): List<LabIndicatorEntity>
+
+    @Insert
+    suspend fun insertIndicator(indicator: LabIndicatorEntity): Long
+
+    @Update
+    suspend fun updateIndicator(indicator: LabIndicatorEntity)
+
+    @Delete
+    suspend fun deleteIndicator(indicator: LabIndicatorEntity)
+
+    @Query("DELETE FROM t_lab_indicator WHERE reportId = :reportId")
+    suspend fun deleteIndicatorsOfReport(reportId: Long)
+
+    @Query("UPDATE t_lab_indicator SET status = 'CONFIRMED', updatedAt = :now WHERE reportId = :reportId")
+    suspend fun confirmAllOfReport(reportId: Long, now: Long)
+
+    // ---- 词典与换算 ----
+    @Query("SELECT * FROM t_indicator_dict")
+    suspend fun getAllDict(): List<IndicatorDictEntity>
+
+    /** seed 用：资产里的 code 整行覆盖（更新别名/默认单位），用户自增 code 不在资产中、不受影响。 */
+    @Insert(onConflict = androidx.room.OnConflictStrategy.REPLACE)
+    suspend fun upsertDictAll(entries: List<IndicatorDictEntity>)
+
+    @Query("SELECT * FROM t_unit_conv")
+    suspend fun getAllConv(): List<UnitConvEntity>
+
+    @Query("DELETE FROM t_unit_conv")
+    suspend fun deleteAllConv()
+
+    @Insert
+    suspend fun insertConvAll(entries: List<UnitConvEntity>)
+}
