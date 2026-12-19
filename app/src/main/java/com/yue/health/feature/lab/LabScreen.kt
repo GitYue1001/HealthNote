@@ -17,11 +17,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -31,7 +30,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,18 +43,16 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.yue.health.core.design.HealthCard
 import com.yue.health.core.design.InkPillButton
-import com.yue.health.core.design.LabPurple
 import com.yue.health.core.design.PlainField
 import java.time.LocalDate
 
 /**
- * 体检报告主页：报告卡片列表（机构 / 日期 / 页数 / 解析状态）+ 导入 + 比较入口。
+ * 体检报告归档主页：按体检日期由早到晚展示报告卡片，点卡片进入纯 PDF 浏览。
  */
 @Composable
 fun LabScreen(
     onOpenSettings: () -> Unit,
-    onOpenReport: (Long) -> Unit,
-    onOpenCompare: () -> Unit
+    onOpenReport: (Long) -> Unit
 ) {
     val vm: LabViewModel = viewModel()
     val state by vm.uiState.collectAsStateWithLifecycle()
@@ -65,6 +61,7 @@ fun LabScreen(
     var pendingUri by remember { mutableStateOf<Uri?>(null) }
     var pendingFileName by remember { mutableStateOf("") }
     var deleting by remember { mutableStateOf<LabReport?>(null) }
+    var editing by remember { mutableStateOf<LabReport?>(null) }
 
     val importLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
@@ -93,9 +90,6 @@ fun LabScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(text = "体检", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-            IconButton(onClick = { importLauncher.launch(arrayOf("application/pdf")) }) {
-                Icon(Icons.Rounded.Add, contentDescription = "导入体检报告 PDF")
-            }
             IconButton(onClick = onOpenSettings) {
                 Icon(Icons.Rounded.Settings, contentDescription = "设置")
             }
@@ -134,6 +128,7 @@ fun LabScreen(
                 LabReportCard(
                     report = report,
                     onClick = { onOpenReport(report.id) },
+                    onEdit = { editing = report },
                     onDelete = { deleting = report }
                 )
             }
@@ -152,9 +147,9 @@ fun LabScreen(
                             Text("还没有体检报告", style = MaterialTheme.typography.titleMedium)
                             Spacer(Modifier.height(6.dp))
                             Text(
-                                text = "点右上角 ＋ 从文件选择器导入体检报告 PDF。" +
-                                    "原始文件只保存在本应用内并加密存储；" +
-                                    "文本型报告会自动提取指标（待确认），扫描件可手动录入。",
+                                text = "点下方按钮从文件选择器导入体检报告 PDF。" +
+                                    "原始文件只保存在本应用内并加密存储，按体检日期由早到晚归档；" +
+                                    "点开报告可浏览原件，并在浏览页选择另一份对比。",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -173,25 +168,36 @@ fun LabScreen(
         )
     }
 
-    // 导入元信息弹窗（报告日期自动从 PDF 读取 / 机构 / 备注）
+    // 导入元信息弹窗（体检日期手动填写 / 机构 / 备注）
     pendingUri?.let { uri ->
-        var peekedDate by remember(uri) { mutableStateOf<LocalDate?>(null) }
-        var peeking by remember(uri) { mutableStateOf(true) }
-        LaunchedEffect(uri) {
-            vm.peekReportDate(uri) { d ->
-                peekedDate = d
-                peeking = false
-            }
-        }
-        ImportMetaDialog(
-            autoDate = peekedDate,
-            dateLoading = peeking,
+        ReportMetaDialog(
+            title = "报告信息",
+            intro = "已选择 PDF，补充报告信息（原始文件将加密保存在本应用内）：",
+            confirmLabel = "导入",
             onDismiss = { pendingUri = null },
             onConfirm = { date, org, note ->
                 vm.importReport(uri, pendingFileName, date, org, note) { msg ->
-                    message = msg ?: "导入完成：指标已提取为待确认状态（无提取结果的请在报告详情手动添加）"
+                    message = msg ?: "导入完成：报告已按体检日期归档"
                     pendingUri = null
                 }
+            }
+        )
+    }
+
+    // 编辑报告元信息弹窗（预填当前值）
+    editing?.let { report ->
+        ReportMetaDialog(
+            title = "编辑报告信息",
+            intro = "修改体检日期 / 机构 / 备注，PDF 文件不变，列表按新日期重新排序：",
+            confirmLabel = "保存",
+            initialDate = report.reportDate,
+            initialOrg = report.orgName,
+            initialNote = report.note,
+            onDismiss = { editing = null },
+            onConfirm = { date, org, note ->
+                vm.updateReportMeta(report.id, date, org, note)
+                editing = null
+                message = "报告信息已更新"
             }
         )
     }
@@ -204,7 +210,7 @@ fun LabScreen(
             text = {
                 Text(
                     text = "「${report.orgName.ifBlank { report.fileName }}」（${report.reportDate}）的" +
-                        "结构化指标与原始 PDF 将一并删除，且不可恢复。",
+                        "原始 PDF 将一并删除，且不可恢复。",
                     style = MaterialTheme.typography.bodyMedium
                 )
             },
@@ -221,33 +227,40 @@ fun LabScreen(
     }
 }
 
+/**
+ * 报告元信息弹窗：导入时填写、编辑时预填（日期必填，带日期选择器）。
+ */
 @Composable
-private fun ImportMetaDialog(
-    autoDate: LocalDate?,
-    dateLoading: Boolean,
+private fun ReportMetaDialog(
+    title: String,
+    intro: String,
+    confirmLabel: String,
+    initialDate: LocalDate? = null,
+    initialOrg: String = "",
+    initialNote: String = "",
     onDismiss: () -> Unit,
     onConfirm: (LocalDate, String, String) -> Unit
 ) {
     val scheme = MaterialTheme.colorScheme
-    var dateText by remember(autoDate) { mutableStateOf(autoDate?.toString() ?: "") }
+    var dateText by remember { mutableStateOf(initialDate?.toString() ?: "") }
     var showDatePicker by remember { mutableStateOf(false) }
-    var org by remember { mutableStateOf("") }
-    var note by remember { mutableStateOf("") }
+    var org by remember { mutableStateOf(initialOrg) }
+    var note by remember { mutableStateOf(initialNote) }
     var dateError by remember { mutableStateOf<String?>(null) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("报告信息") },
+        title = { Text(title) },
         text = {
             Column {
                 Text(
-                    text = "已选择 PDF，补充报告信息（原始文件将加密保存在本应用内）：",
+                    text = intro,
                     style = MaterialTheme.typography.bodySmall,
                     color = scheme.onSurfaceVariant
                 )
                 Spacer(Modifier.height(10.dp))
                 PlainField(
-                    label = "报告日期" + if (dateLoading) "（读取中…）" else if (autoDate != null) "（已从报告读取）" else "（未识别，请手动填写）",
+                    label = "体检日期（必填，用于归档排序）",
                     value = dateText,
                     onChange = { dateText = it },
                     error = dateError,
@@ -267,7 +280,7 @@ private fun ImportMetaDialog(
                     dateError = null
                     onConfirm(date, org, note)
                 }
-            }) { Text("导入") }
+            }) { Text(confirmLabel) }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text("取消") }
@@ -292,6 +305,7 @@ private fun ImportMetaDialog(
 private fun LabReportCard(
     report: LabReport,
     onClick: () -> Unit,
+    onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -309,22 +323,18 @@ private fun LabReportCard(
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "报告日期 ${report.reportDate} · ${report.pageCount} 页",
+                    text = "体检日期 ${report.reportDate} · ${report.pageCount} 页",
                     style = MaterialTheme.typography.bodySmall,
                     color = scheme.onSurfaceVariant
                 )
-                Spacer(Modifier.height(6.dp))
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    when (report.parseStatus) {
-                        "TEXT_OK" -> StatusChip("已提取指标", LabPurple)
-                        "SCANNED" -> StatusChip("扫描件 · 待手动录入", scheme.onSurfaceVariant)
-                        "PARSE_FAILED" -> StatusChip("自动解析失败 · 手动录入", scheme.error)
-                        else -> StatusChip("处理中", scheme.onSurfaceVariant)
-                    }
-                }
+            }
+            IconButton(onClick = onEdit) {
+                Icon(
+                    imageVector = Icons.Rounded.Edit,
+                    contentDescription = "编辑报告信息",
+                    tint = scheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp)
+                )
             }
             IconButton(onClick = onDelete) {
                 Icon(
@@ -335,18 +345,6 @@ private fun LabReportCard(
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun StatusChip(text: String, color: androidx.compose.ui.graphics.Color) {
-    Surface(shape = CircleShape, color = color.copy(alpha = 0.14f)) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelSmall,
-            color = color,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-        )
     }
 }
 

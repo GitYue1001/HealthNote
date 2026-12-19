@@ -624,4 +624,27 @@ class LabModelsTest {
         assertEquals(2, c.size)
         assertEquals(listOf("尿胆原", "尿比重"), c.map { it.rawName })
     }
+
+    // ---------------- 归档排序（1.7.0） ----------------
+
+    @Test
+    fun sortReportsForArchive_oldToNew() {
+        val list = listOf(
+            report(3, "2026-12-10"), report(1, "2025-06-18"), report(2, "2026-01-09")
+        )
+        assertEquals(listOf(1L, 2L, 3L), sortReportsForArchive(list).map { it.id })
+    }
+
+    @Test
+    fun sortReportsForArchive_sameDateById() {
+        val list = listOf(report(9, "2026-01-09"), report(2, "2026-01-09"), report(5, "2026-01-09"))
+        assertEquals(listOf(2L, 5L, 9L), sortReportsForArchive(list).map { it.id })
+    }
+
+    @Test
+    fun sortReportsForArchive_emptyAndSingle() {
+        assertTrue(sortReportsForArchive(emptyList()).isEmpty())
+        val one = report(1, "2026-01-09")
+        assertEquals(listOf(1L), sortReportsForArchive(listOf(one)).map { it.id })
+    }
 }

@@ -25,6 +25,12 @@ data class LabReport(
     val parseStatus: String
 )
 
+/**
+ * 体检报告归档排序：按体检日期由早到晚；同日按 id（导入顺序），结果稳定。
+ */
+fun sortReportsForArchive(reports: List<LabReport>): List<LabReport> =
+    reports.sortedWith(compareBy<LabReport> { it.reportDate }.thenBy { it.id })
+
 data class LabIndicator(
     val id: Long,
     val reportId: Long,

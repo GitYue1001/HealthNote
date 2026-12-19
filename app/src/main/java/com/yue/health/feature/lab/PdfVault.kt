@@ -67,8 +67,8 @@ object PdfVault {
         return file
     }
 
-    /** 解密到 cacheDir 临时文件（调用方负责用完删除）。 */
-    fun decryptToCache(context: Context, encrypted: File, reportId: Long): File {
+    /** 解密到 cacheDir 临时文件（调用方负责用完删除）；tag 区分同时打开同一份报告的不同栏位。 */
+    fun decryptToCache(context: Context, encrypted: File, reportId: Long, tag: String = ""): File {
         val data = encrypted.readBytes()
         val plain = if (data.size >= PdfVaultFormat.TAG.size &&
             data.copyOfRange(0, PdfVaultFormat.TAG.size).contentEquals(PdfVaultFormat.TAG)
@@ -92,14 +92,16 @@ object PdfVault {
             )
             cipher.doFinal(data, GCM_IV_LEN, data.size - GCM_IV_LEN)
         }
-        val tmp = File(context.cacheDir, "lab_view_$reportId.pdf")
+        val name = if (tag.isBlank()) "lab_view_$reportId.pdf" else "lab_view_${reportId}_$tag.pdf"
+        val tmp = File(context.cacheDir, name)
         tmp.writeBytes(plain)
         return tmp
     }
 
     /** 删除缓存临时解密文件。 */
-    fun deleteCachedPlain(context: Context, reportId: Long) {
-        File(context.cacheDir, "lab_view_$reportId.pdf").delete()
+    fun deleteCachedPlain(context: Context, reportId: Long, tag: String = "") {
+        val name = if (tag.isBlank()) "lab_view_$reportId.pdf" else "lab_view_${reportId}_$tag.pdf"
+        File(context.cacheDir, name).delete()
     }
 
     private fun obtainKey(): SecretKey {

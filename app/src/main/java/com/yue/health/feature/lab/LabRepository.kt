@@ -1,8 +1,9 @@
 package com.yue.health.feature.lab
 
 import android.content.Context
+import android.graphics.pdf.PdfRenderer
 import android.net.Uri
-import androidx.room.withTransaction
+import android.os.ParcelFileDescriptor
 import com.yue.health.HealthApp
 import com.yue.health.core.db.IndicatorDictEntity
 import com.yue.health.core.db.LabIndicatorEntity
@@ -17,8 +18,9 @@ import java.io.File
 import java.time.LocalDate
 
 /**
- * 体检报告仓库：导入（SAF → 加密存储 → PDFBox 提取 → 规则解析 → 待确认落库）、
- * 指标编辑确认、删除、词典 seed 与比较矩阵。
+ * 体检报告仓库：归档模式（1.7.0）——导入只做 SAF → 加密存储 → 报告记录落库，
+ * 不再提取文本 / 解析指标；保留指标编辑、词典 seed 与比较矩阵的存量代码供存量数据使用，
+ * 但这些入口已从界面移除。
  */
 class LabRepository(context: Context) {
     private val app = context.applicationContext as HealthApp
@@ -97,8 +99,9 @@ class LabRepository(context: Context) {
 
     // ---------------- 报告 ----------------
 
+    /** 归档列表：体检日期由早到晚（同日按导入 id）。 */
     fun observeReports(): Flow<List<LabReport>> =
-        dao.observeReports().map { list -> list.map { it.toDomain() } }
+        dao.observeReports().map { list -> sortReportsForArchive(list.map { it.toDomain() }) }
 
     fun observeIndicators(reportId: Long): Flow<List<LabIndicator>> =
         dao.observeIndicators(reportId).map { list -> list.map { it.toDomain() } }
@@ -109,37 +112,35 @@ class LabRepository(context: Context) {
         data class Error(val message: String) : ImportResult()
     }
 
-    /**
-     * 选择 PDF 后、填信息前预读报告日期（只读临时明文、不落库不加密）；
-     * 识别不到返回 null，由用户手动填写。
-     */
-    suspend fun peekReportDate(uri: Uri): LocalDate? = withContext(Dispatchers.IO) {
+    /** 用系统 PdfRenderer 读页数；只读元数据，不做文本提取。读不到记 0，不阻塞归档。 */
+    private fun readPageCount(plain: File): Int {
+        var fd: ParcelFileDescriptor? = null
+        var renderer: PdfRenderer? = null
         try {
-            val bytes = app.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return@withContext null
-            if (bytes.size < 5 || bytes.decodeToString(0, 4) != "%PDF") return@withContext null
-            val tmp = File(app.cacheDir, "peek_${System.currentTimeMillis()}")
-            try {
-                tmp.writeBytes(bytes)
-                val pages = PdfTextExtractor.extract(tmp)
-                extractReportDate(pages.map { it.text })
-            } finally {
-                tmp.delete()
-            }
+            fd = ParcelFileDescriptor.open(plain, ParcelFileDescriptor.MODE_READ_ONLY)
+            renderer = PdfRenderer(fd)
+            return renderer.pageCount
         } catch (e: Exception) {
-            android.util.Log.e("LabImport", "预读报告日期失败", e)
-            null
+            android.util.Log.e("LabImport", "读取 PDF 页数失败", e)
+            return 0
+        } finally {
+            renderer?.close()
+            fd?.close()
         }
     }
 
-    /** 导入：读取 → 查重 → 加密落盘 → 提取解析 → 待确认落库。 */
-    suspend fun importReport(        uri: Uri,
+    /**
+     * 导入（归档模式 1.7.0）：读取 → 查重 → 加密落盘 → 报告记录落库。
+     * 不再做文本提取 / 指标解析；页数由系统 PdfRenderer 读取。
+     */
+    suspend fun importReport(
+        uri: Uri,
         fileName: String,
         reportDate: LocalDate,
         orgName: String,
         note: String
     ): ImportResult = withContext(Dispatchers.IO) {
         try {
-            ensureDictSeeded()
             val bytes = app.contentResolver.openInputStream(uri)?.use { it.readBytes() }
                 ?: return@withContext ImportResult.Error("无法读取所选文件")
             if (bytes.size < 5 || bytes.decodeToString(0, 4) != "%PDF") {
@@ -150,29 +151,9 @@ class LabRepository(context: Context) {
 
             val baseName = "lab_${System.currentTimeMillis()}_${hash.take(8)}"
             val enc = PdfVault.encryptToDir(app, bytes, baseName)
-            // 解析用的明文临时文件（cacheDir，用完即删）
             val plain = File(app.cacheDir, baseName)
             try {
-            plain.writeBytes(bytes)
-            // 解析阶段任何异常都不应让整个导入失败：报告照常入库，标记 PARSE_FAILED 走手动录入。
-            val parsed = runCatching {
-                val extracted = PdfTextExtractor.extract(plain)
-                val texts = extracted.map { it.text }
-                if (looksTextual(texts)) extracted to parseLabPages(extracted) else extracted to emptyList()
-            }
-            parsed.exceptionOrNull()?.let {
-                android.util.Log.e("LabImport", "PDF 提取/规则解析异常，降级为手动录入", it)
-            }
-            val pages = parsed.getOrNull()?.first
-            val candidates = parsed.getOrNull()?.second ?: emptyList()
-            val status = when {
-                parsed.isFailure || pages == null -> "PARSE_FAILED"
-                !looksTextual(pages.map { it.text }) -> "SCANNED"
-                candidates.isEmpty() -> "PARSE_FAILED"
-                else -> "TEXT_OK"
-            }
-
-                val dict = loadDict()
+                plain.writeBytes(bytes)
                 val reportId = dao.insertReport(
                     LabReportEntity(
                         fileName = fileName.ifBlank { "体检报告.pdf" },
@@ -181,33 +162,10 @@ class LabRepository(context: Context) {
                         reportDate = reportDate.toString(),
                         orgName = orgName.trim(),
                         note = note.trim(),
-                        pageCount = pages?.size ?: 0,
-                        parseStatus = status
+                        pageCount = readPageCount(plain),
+                        parseStatus = "ARCHIVED"
                     )
                 )
-                candidates.forEach { c ->
-                    val matched = normalizeIndicator(c.rawName, dict)
-                    dao.insertIndicator(
-                        LabIndicatorEntity(
-                            reportId = reportId,
-                            standardKey = matched?.code,
-                            rawName = c.rawName,
-                            value = c.value,
-                            unit = canonicalUnit(c.unit),
-                            refLow = c.refLow,
-                            refHigh = c.refHigh,
-                            refText = c.refText,
-                            abnormalFlag = c.abnormalFlag,
-                            abnormalInferred = c.abnormalFlag == null &&
-                                inferAbnormal(c.value, c.refLow, c.refHigh) == true,
-                            category = matched?.category ?: "",
-                            status = "PENDING",
-                            sourcePage = c.sourcePage,
-                            rawSnippet = c.rawSnippet,
-                            textValue = c.textValue
-                        )
-                    )
-                }
                 ImportResult.Success(reportId)
             } finally {
                 plain.delete()
@@ -230,17 +188,31 @@ class LabRepository(context: Context) {
         }
     }
 
-    /** 解密 PDF 到缓存临时文件供查看；用完调用 [releasePlainPdf] 删除。 */
-    suspend fun openPlainPdf(reportId: Long): File? = withContext(Dispatchers.IO) {
+    /** 更新报告元信息（体检日期 / 机构 / 备注），不动 PDF 文件；报告不存在返回 false。 */
+    suspend fun updateReportMeta(id: Long, reportDate: LocalDate, orgName: String, note: String): Boolean =
+        withContext(Dispatchers.IO) {
+            val entity = dao.getReportById(id) ?: return@withContext false
+            dao.updateReport(
+                entity.copy(
+                    reportDate = reportDate.toString(),
+                    orgName = orgName.trim(),
+                    note = note.trim()
+                )
+            )
+            true
+        }
+
+    /** 解密 PDF 到缓存临时文件供查看；用完调用 [releasePlainPdf] 删除。tag 区分同时打开的多栏。 */
+    suspend fun openPlainPdf(reportId: Long, tag: String = ""): File? = withContext(Dispatchers.IO) {
         val report = dao.getReportById(reportId) ?: return@withContext null
         try {
-            PdfVault.decryptToCache(app, File(report.pdfPath), reportId)
+            PdfVault.decryptToCache(app, File(report.pdfPath), reportId, tag)
         } catch (e: Exception) {
             null
         }
     }
 
-    fun releasePlainPdf(reportId: Long) = PdfVault.deleteCachedPlain(app, reportId)
+    fun releasePlainPdf(reportId: Long, tag: String = "") = PdfVault.deleteCachedPlain(app, reportId, tag)
 
     suspend fun confirmAll(reportId: Long) {
         dao.confirmAllOfReport(reportId, System.currentTimeMillis())

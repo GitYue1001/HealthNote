@@ -96,7 +96,7 @@ private const val ROUTE_OPTICS_GLASSES = "optics/glasses"
 private const val ROUTE_OPTICS_EXAM_EDIT = "optics/exams/edit?examId={examId}"
 private const val ROUTE_OPTICS_GLASSES_EDIT = "optics/glasses/edit?glassesId={glassesId}&examId={examId}"
 private const val ROUTE_LAB_REPORT = "lab/report/{reportId}?page={page}"
-private const val ROUTE_LAB_COMPARE = "lab/compare"
+private const val ROUTE_LAB_COMPARE = "lab/compare/{reportId}"
 
 /**
  * 页面转场。
@@ -322,8 +322,7 @@ fun AppRoot(openCycleTabSignal: Int = 0) {
                         onOpenSettings = { navController.navigate(ROUTE_SETTINGS) { launchSingleTop = true } },
                         onOpenReport = { id ->
                             navController.navigate("lab/report/$id?page=0") { launchSingleTop = true }
-                        },
-                        onOpenCompare = { navController.navigate(ROUTE_LAB_COMPARE) { launchSingleTop = true } }
+                        }
                     )
                 }
             }
@@ -338,17 +337,21 @@ fun AppRoot(openCycleTabSignal: Int = 0) {
                     ReportDetailScreen(
                         reportId = entry.arguments?.getLong("reportId") ?: 0L,
                         initialPage = (entry.arguments?.getInt("page") ?: 1) - 1,
-                        onBack = { navController.popBackStack() }
+                        onBack = { navController.popBackStack() },
+                        onOpenCompare = { id ->
+                            navController.navigate("lab/compare/$id") { launchSingleTop = true }
+                        }
                     )
                 }
             }
-            composable(ROUTE_LAB_COMPARE) {
+            composable(
+                route = ROUTE_LAB_COMPARE,
+                arguments = listOf(navArgument("reportId") { type = NavType.LongType })
+            ) { entry ->
                 PageSurface {
                     CompareScreen(
-                        onBack = { navController.popBackStack() },
-                        onOpenCell = { reportId, page0 ->
-                            navController.navigate("lab/report/$reportId?page=${page0 + 1}") { launchSingleTop = true }
-                        }
+                        reportId = entry.arguments?.getLong("reportId") ?: 0L,
+                        onBack = { navController.popBackStack() }
                     )
                 }
             }

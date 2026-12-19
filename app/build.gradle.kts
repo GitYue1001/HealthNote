@@ -7,7 +7,7 @@ plugins {
 }
 
 /** 版本号唯一来源：每次交付 versionCode +1，versionName 按 SemVer 递增。 */
-val appVersionName = "1.6.5"
+val appVersionName = "1.7.1"
 
 android {
     namespace = "com.yue.health"
@@ -24,7 +24,7 @@ android {
         applicationId = "com.yue.health"
         minSdk = 26
         targetSdk = 37
-        versionCode = 13
+        versionCode = 15
         versionName = appVersionName
     }
 
