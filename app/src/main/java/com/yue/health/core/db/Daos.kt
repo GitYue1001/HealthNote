@@ -261,3 +261,117 @@ interface MedDao {
     @Query("DELETE FROM t_medication_log WHERE id = :id")
     suspend fun deleteLogById(id: Long)
 }
+
+/**
+ * 备份 / 恢复专用读写（v1.10.0）：整表读取与覆盖写入，保留原 id 以维持外键关系。
+ */
+@Dao
+interface BackupDao {
+    @Query("SELECT * FROM period_record ORDER BY id ASC")
+    suspend fun getPeriodRecords(): List<PeriodRecordEntity>
+
+    @Query("DELETE FROM period_record")
+    suspend fun clearPeriodRecords()
+
+    @Insert(onConflict = androidx.room.OnConflictStrategy.REPLACE)
+    suspend fun insertPeriodRecords(items: List<PeriodRecordEntity>)
+
+    @Query("SELECT * FROM cycle_settings")
+    suspend fun getCycleSettings(): List<CycleSettingsEntity>
+
+    @Query("DELETE FROM cycle_settings")
+    suspend fun clearCycleSettings()
+
+    @Insert(onConflict = androidx.room.OnConflictStrategy.REPLACE)
+    suspend fun insertCycleSettings(items: List<CycleSettingsEntity>)
+
+    @Query("SELECT * FROM body_field ORDER BY id ASC")
+    suspend fun getBodyFields(): List<BodyFieldEntity>
+
+    @Query("DELETE FROM body_field")
+    suspend fun clearBodyFields()
+
+    @Insert(onConflict = androidx.room.OnConflictStrategy.REPLACE)
+    suspend fun insertBodyFields(items: List<BodyFieldEntity>)
+
+    @Query("SELECT * FROM body_value ORDER BY id ASC")
+    suspend fun getBodyValues(): List<BodyValueEntity>
+
+    @Query("DELETE FROM body_value")
+    suspend fun clearBodyValues()
+
+    @Insert(onConflict = androidx.room.OnConflictStrategy.REPLACE)
+    suspend fun insertBodyValues(items: List<BodyValueEntity>)
+
+    @Query("SELECT * FROM refraction_exam ORDER BY id ASC")
+    suspend fun getExams(): List<RefractionExamEntity>
+
+    @Query("DELETE FROM refraction_exam")
+    suspend fun clearExams()
+
+    @Insert(onConflict = androidx.room.OnConflictStrategy.REPLACE)
+    suspend fun insertExams(items: List<RefractionExamEntity>)
+
+    @Query("SELECT * FROM glasses ORDER BY id ASC")
+    suspend fun getGlasses(): List<GlassesEntity>
+
+    @Query("DELETE FROM glasses")
+    suspend fun clearGlasses()
+
+    @Insert(onConflict = androidx.room.OnConflictStrategy.REPLACE)
+    suspend fun insertGlasses(items: List<GlassesEntity>)
+
+    @Query("SELECT * FROM t_lab_report ORDER BY id ASC")
+    suspend fun getLabReports(): List<LabReportEntity>
+
+    @Query("DELETE FROM t_lab_report")
+    suspend fun clearLabReports()
+
+    @Insert(onConflict = androidx.room.OnConflictStrategy.REPLACE)
+    suspend fun insertLabReports(items: List<LabReportEntity>)
+
+    @Query("SELECT * FROM t_lab_indicator ORDER BY id ASC")
+    suspend fun getLabIndicators(): List<LabIndicatorEntity>
+
+    @Query("DELETE FROM t_lab_indicator")
+    suspend fun clearLabIndicators()
+
+    @Insert(onConflict = androidx.room.OnConflictStrategy.REPLACE)
+    suspend fun insertLabIndicators(items: List<LabIndicatorEntity>)
+
+    @Query("SELECT * FROM t_medication ORDER BY id ASC")
+    suspend fun getMedications(): List<MedicationEntity>
+
+    @Query("DELETE FROM t_medication")
+    suspend fun clearMedications()
+
+    @Insert(onConflict = androidx.room.OnConflictStrategy.REPLACE)
+    suspend fun insertMedications(items: List<MedicationEntity>)
+
+    @Query("SELECT * FROM t_medication_batch ORDER BY id ASC")
+    suspend fun getMedicationBatches(): List<MedicationBatchEntity>
+
+    @Query("DELETE FROM t_medication_batch")
+    suspend fun clearMedicationBatches()
+
+    @Insert(onConflict = androidx.room.OnConflictStrategy.REPLACE)
+    suspend fun insertMedicationBatches(items: List<MedicationBatchEntity>)
+
+    @Query("SELECT * FROM t_allergy_record ORDER BY id ASC")
+    suspend fun getAllergyRecords(): List<AllergyRecordEntity>
+
+    @Query("DELETE FROM t_allergy_record")
+    suspend fun clearAllergyRecords()
+
+    @Insert(onConflict = androidx.room.OnConflictStrategy.REPLACE)
+    suspend fun insertAllergyRecords(items: List<AllergyRecordEntity>)
+
+    @Query("SELECT * FROM t_medication_log ORDER BY id ASC")
+    suspend fun getMedicationLogs(): List<MedicationLogEntity>
+
+    @Query("DELETE FROM t_medication_log")
+    suspend fun clearMedicationLogs()
+
+    @Insert(onConflict = androidx.room.OnConflictStrategy.REPLACE)
+    suspend fun insertMedicationLogs(items: List<MedicationLogEntity>)
+}

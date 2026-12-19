@@ -59,6 +59,7 @@ import com.yue.health.core.design.LabPurple
 import com.yue.health.core.design.MedAmber
 import com.yue.health.core.design.OpticsBlue
 import com.yue.health.core.design.PeriodPink
+import com.yue.health.feature.backup.DataSyncScreen
 import com.yue.health.feature.body.BodyFieldManageScreen
 import com.yue.health.feature.body.BodyScreen
 import com.yue.health.feature.body.BodyTrendScreen
@@ -93,6 +94,7 @@ enum class HealthTab(
 }
 
 private const val ROUTE_SETTINGS = "settings"
+private const val ROUTE_DATA_SYNC = "settings/data"
 private const val ROUTE_BODY_TREND = "body/trend/{fieldId}"
 private const val ROUTE_BODY_FIELDS = "body/fields"
 private const val ROUTE_CYCLE_RECORDS = "cycle/records"
@@ -367,8 +369,14 @@ fun AppRoot(openCycleTabSignal: Int = 0) {
                 PageSurface {
                     SettingsScreen(
                         onBack = { navController.popBackStack() },
-                        onOpenCycleSettings = { navController.navigate(ROUTE_CYCLE_SETTINGS) { launchSingleTop = true } }
+                        onOpenCycleSettings = { navController.navigate(ROUTE_CYCLE_SETTINGS) { launchSingleTop = true } },
+                        onOpenDataSync = { navController.navigate(ROUTE_DATA_SYNC) { launchSingleTop = true } }
                     )
+                }
+            }
+            composable(ROUTE_DATA_SYNC) {
+                PageSurface {
+                    DataSyncScreen(onBack = { navController.popBackStack() })
                 }
             }
             composable(HealthTab.MED.route) {

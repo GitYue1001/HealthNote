@@ -33,6 +33,7 @@ abstract class HealthDatabase : RoomDatabase() {
     abstract fun opticsDao(): OpticsDao
     abstract fun labDao(): LabDao
     abstract fun medDao(): MedDao
+    abstract fun backupDao(): BackupDao
 
     companion object {
         /** 预设字段 id 固定为 ordinal + 1，与迁移 SQL 中的 fieldId 对应。 */

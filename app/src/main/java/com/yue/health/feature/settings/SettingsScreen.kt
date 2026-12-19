@@ -50,7 +50,8 @@ import kotlinx.coroutines.launch
 @Composable
 fun SettingsScreen(
     onBack: () -> Unit,
-    onOpenCycleSettings: () -> Unit
+    onOpenCycleSettings: () -> Unit,
+    onOpenDataSync: () -> Unit
 ) {
     val context = LocalContext.current
     val versionName = remember {
@@ -229,6 +230,17 @@ fun SettingsScreen(
             }
 
             HealthCard {
+                Text(text = "数据与同步", style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(4.dp))
+                ActionRow(label = "备份、Excel 与 WebDAV 同步", enabled = true, onClick = onOpenDataSync)
+                Text(
+                    text = "导出 / 导入备份压缩包与 Excel，配置 WebDAV 同步（修改后默认自动上传）。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = scheme.onSurfaceVariant
+                )
+            }
+
+            HealthCard {
                 Text(text = "关于与隐私", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(8.dp))
                 InfoRow(label = "应用名称", value = "健康手记")
@@ -238,7 +250,7 @@ fun SettingsScreen(
                 HorizontalDivider(color = scheme.outlineVariant)
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    text = "所有记录仅保存在本机，不登录、无后端、不上传；本应用未申请网络权限，数据无法离开设备。",
+                    text = "所有记录默认仅保存在本机，不登录、无自有后端；仅当你主动使用 WebDAV 同步或导出功能时才会联网 / 写出文件，备份内容为明文。",
                     style = MaterialTheme.typography.bodyMedium,
                     color = scheme.onSurfaceVariant
                 )

@@ -67,10 +67,10 @@ object PdfVault {
         return file
     }
 
-    /** 解密到 cacheDir 临时文件（调用方负责用完删除）；tag 区分同时打开同一份报告的不同栏位。 */
-    fun decryptToCache(context: Context, encrypted: File, reportId: Long, tag: String = ""): File {
+    /** 解密为明文 PDF 字节（备份打包用；成功则不改动原加密文件）。 */
+    fun decryptBytes(encrypted: File): ByteArray {
         val data = encrypted.readBytes()
-        val plain = if (data.size >= PdfVaultFormat.TAG.size &&
+        return if (data.size >= PdfVaultFormat.TAG.size &&
             data.copyOfRange(0, PdfVaultFormat.TAG.size).contentEquals(PdfVaultFormat.TAG)
         ) {
             // v2 信封格式
@@ -92,6 +92,11 @@ object PdfVault {
             )
             cipher.doFinal(data, GCM_IV_LEN, data.size - GCM_IV_LEN)
         }
+    }
+
+    /** 解密到 cacheDir 临时文件（调用方负责用完删除）；tag 区分同时打开同一份报告的不同栏位。 */
+    fun decryptToCache(context: Context, encrypted: File, reportId: Long, tag: String = ""): File {
+        val plain = decryptBytes(encrypted)
         val name = if (tag.isBlank()) "lab_view_$reportId.pdf" else "lab_view_${reportId}_$tag.pdf"
         val tmp = File(context.cacheDir, name)
         tmp.writeBytes(plain)
