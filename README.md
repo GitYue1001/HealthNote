@@ -19,7 +19,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 ```
 
 APK 按版本号自动命名（版本号唯一来源 `app/build.gradle.kts` 的 `appVersionName`）：
-- 实机测试 / 分发：`app/build/outputs/apk/release/HealthNote-<versionName>-android.apk`（当前 `HealthNote-1.11.0-android.apk`；R8 混淆 + 资源压缩，归档模式不再使用 PDFBox 文本提取，体积以构建产物为准；用本机 `~/.android/debug.keystore` 签名，可直接覆盖安装 debug 包且保留数据）。
+- 实机测试 / 分发：`app/build/outputs/apk/release/HealthNote-<versionName>-android.apk`（当前 `HealthNote-1.11.0-android.apk`；R8 混淆 + 资源压缩，约 8.6MB（PDFBox 依赖保留用于存量解析代码）；用本机 `~/.android/debug.keystore` 签名，可直接覆盖安装 debug 包且保留数据）。
 - 开发调试：`app/build/outputs/apk/debug/HealthNote-<versionName>-android-debug.apk`（约 22MB，未混淆、含 Compose 调试工具，仅用于模拟器/开发）。
 
 每次交付 `versionCode` +1，`versionName` 按 SemVer 递增并同步 `CHANGELOG.md`；当前 218 条 JVM 单测基线只增不减。完整流程见 [`docs/CONVENTIONS.md`](docs/CONVENTIONS.md)。
@@ -42,7 +42,7 @@ app/src/main/java/com/yue/health/
   HealthApp.kt                  Application：Room 数据库 + SettingsStore + WebDavSync 初始化与数据表变更监听
   MainActivity.kt               入口（edge-to-edge）
   AppRoot.kt                    5 Tab 底栏（身体/经期/眼镜/体检/药品）+ NavHost + 设置路由
-  core/design/                  Color / Type / Theme / Components（卡片、墨色胶囊按钮）/ Inputs（时间选择、chip、步进器）/
+  core/design/                  Color / Type / Theme / Components（卡片、墨色胶囊按钮）/ Inputs（时间选择、chip、步进器）/ HealthTopBar（统一顶栏：48dp 点击区 24dp 设置齿轮，右 8dp 顶 8dp，centered 模式供经期）/
                                 CalendarDatePicker（自绘月历弹窗，左右滑动 / 箭头 / 邻月日期切月，点月份进 MonthPicker）/ MonthPicker（全屏月份选择页，年份不设下限、可一直向上翻）
   core/db/                      Room 实体、DAO、HealthDatabase（v6，v5→v6 新增药物/批次/过敏/用药日志 4 表；历史见文件内迁移注释）
   core/data/                    SettingsStore（DataStore：stepGoal、reminderFiredFor、WebDAV 地址/用户名/密文/目录/自动上传/上次同步与错误等）
@@ -58,8 +58,8 @@ app/src/main/java/com/yue/health/
     BodyModels.kt               BodyField / BodyValue、预设 + 自定义字段查询、BMI / 腰臀比、趋势筛选、输入与字段校验
     BodyChart.kt                Canvas 折线图（可点选数据点）+ 虚线描边
     BodyRepository.kt / BodyViewModel.kt   按天 diff 保存（只增删改涉及字段）、单字段删除、自定义字段增删、字段排序（reorderFields 写 sortOrder）
-    BodyScreen.kt               主页：BMI / 腰臀比概览、近 30 天迷你折线、2 列字段卡（含自定义字段、未录入虚线卡）、长按拖动排序（悬浮跟手 / 拖动中实时换位 + 位移让位动画 / 落位动画 / 边缘自动滚动）、管理字段入口
-    BodyRecordEditSheet.kt      按天记录弹层：日期（自绘月历弹窗）、全部字段输入、备注；清空字段只删该字段当天数据
+    BodyScreen.kt               主页：BMI / 腰臀比概览、近 30 天迷你折线、2 列字段卡（含自定义字段、未录入虚线卡；点卡片只记该指标，右上「＋ 记录」记全部）、长按拖动排序（悬浮跟手 / 拖动中实时换位 + 位移让位动画 / 落位动画 / 边缘自动滚动）、管理字段入口
+    BodyRecordEditSheet.kt      记录弹层：日期（自绘月历弹窗）、字段输入、备注；默认全部字段，传 onlyFieldId 时只显示并只提交该指标（标题「记录 · 指标名」）；清空字段只删该字段当天数据
     BodyTrendScreen.kt          趋势页：字段 / 范围 chips、折线、历史列表（按字段独立删除）
     BodyFieldManageScreen.kt    字段管理：预设只读、自定义字段新增 / 删除（级联历史数据）
   feature/optics/               验光与眼镜模块（M3 已完成）：

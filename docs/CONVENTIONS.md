@@ -14,7 +14,7 @@
 ## 2. 交付物与版本
 
 - **每次改动后都要提供 APK 供实机测试**（没有改动就给当前最新版），用 `present_files` 给出。
-- 统一交付 **release APK**（R8 混淆 + 资源压缩，约 1.9MB；复用 `~/.android/debug.keystore` 签名，可直接覆盖安装且保留数据）。
+- 统一交付 **release APK**（R8 混淆 + 资源压缩，约 8.6MB，含保留的 PDFBox 依赖；复用 `~/.android/debug.keystore` 签名，可直接覆盖安装且保留数据）。
 - **APK 按版本命名**（`app/build.gradle.kts` 自动生成，勿手改文件名）：
   - release：`app/build/outputs/apk/release/HealthNote-<versionName>-android.apk`
   - debug：`app/build/outputs/apk/debug/HealthNote-<versionName>-android-debug.apk`
@@ -29,7 +29,7 @@ export ANDROID_HOME="C:/Users/Yue/AppData/Local/Android/Sdk"
 
 ## 3. 测试与数据安全
 
-- **单元测试只增不减**：当前基线 **147 条 JVM 单测**（`CyclePredictor` / `CycleMarkPlanner` / `ReminderTimeResolver` / `BodyModels` / `OpticsModels` 等纯函数）；未通过或数量下降不交包。
+- **单元测试只增不减**：当前基线 **218 条 JVM 单测**（`CyclePredictor` / `CycleMarkPlanner` / `ReminderTimeResolver` / `BodyModels` / `OpticsModels` 等纯函数）；未通过或数量下降不交包。
 - 纯函数 / 校验规则的改动**必须补 JVM 单测**；测试数变化时在交付说明里写实际条数。
 - **模拟器写数据验证前先备份、验后还原**：
   1. 设备固定用 `-s emulator-5554`（本机有两个 adb 设备）。
@@ -53,7 +53,7 @@ export ANDROID_HOME="C:/Users/Yue/AppData/Local/Android/Sdk"
 - **一个需求一个提交**；已有未提交改动先单独提交，不与新需求混在一起。
 - 提交前必须跑通 `:app:testDebugUnitTest :app:assembleRelease`。
 - 提交信息用**中文**，前缀沿用 `feat:` / `fix:` / `chore:` / `docs:` / `build:`。
-- 推送：本机 git 直连 github.com 被代理拦（CONNECT 502），走 GitHub API（blob → tree → commit → PATCH ref）推送，保证远端 `main` 与本地 HEAD 完全一致；推送后用 API/`git ls-remote` 核对 sha。
+- 推送：首选 SSH 直推 `git -c core.sshCommand="ssh -o BatchMode=yes" push git@github.com:GitYue1001/Heath-info.git main`（`~/.ssh/config` 已配 ssh.github.com:443）；失败时改走 GitHub API（blob → tree → commit → PATCH ref）。推送后用 `git ls-remote` 核对远端 sha 与本地 `HEAD` 一致，并 `git update-ref refs/remotes/origin/main <sha>` 对齐远端引用。
 
 ## 5. 文档同步清单（功能 / 范围变化时同批更新）
 
@@ -75,7 +75,7 @@ export ANDROID_HOME="C:/Users/Yue/AppData/Local/Android/Sdk"
 - 模拟器 `emulator-5554`，AVD 同时只能跑一个实例；启动以后台任务方式直接跑 `emulator.exe`。
 - Android 模拟器是 `user` 镜像，`adb root` 不可用；release APK 非 debuggable，`run-as` 只对 debug 包有效。
 - 房间数据库：`/data/data/com.yue.health/databases/health.db`（`-wal`/`-shm` 同名）；DataStore：`files/datastore/health_prefs.preferences_pb`。
-- 若推送脚本临时文件丢失，按第 4 条重建：blob 上传 → 带 `base_tree` 建树 → commit → PATCH `refs/heads/main`，并用本地 `git update-ref` 对齐。
+- 若 SSH 直推失败且 GitHub API 推送脚本不可用，按第 4 条重建：blob 上传 → 带 `base_tree` 建树 → commit → PATCH `refs/heads/main`，并用本地 `git update-ref` 对齐。
 
 ## 8. 暂不采用（以后需要时再议）
 
