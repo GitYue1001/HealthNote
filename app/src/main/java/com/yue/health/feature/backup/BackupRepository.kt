@@ -14,7 +14,7 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
-/** 一次导出 / 导入 / Excel 操作的结果；errors 对导入来说是警告或逐行错误明细。 */
+/** 一次导出 / 导入操作的结果；errors 对导入来说是警告或逐行错误明细。 */
 data class BackupResult(
     val ok: Boolean,
     val message: String,
@@ -28,10 +28,9 @@ data class ZipExport(
 )
 
 /**
- * 备份与表格的读写（v1.10.0）：
- * - 备份压缩包（明文 zip）：`backup.json`（全部结构化数据 + 体检报告日期/机构/备注等元数据）+
+ * 备份压缩包的读写（v1.10.0）：
+ * - 明文 zip：`backup.json`（全部结构化数据 + 体检报告日期/机构/备注等元数据）+
  *   `pdfs/report_<id>.pdf`（明文 PDF，导出时从本机加密库解密取出；导入时用本机 Keystore 重新加密）。
- * - Excel：仅结构化数据 + 体检报告元数据（无 PDF 文件），覆盖导入 / 模板下载。
  */
 class BackupRepository(context: Context) {
     private val app = context.applicationContext as HealthApp
@@ -216,65 +215,5 @@ class BackupRepository(context: Context) {
             }
         }
         return map
-    }
-
-    // ---------------- Excel ----------------
-
-    suspend fun exportExcelTo(uri: Uri): BackupResult = withContext(Dispatchers.IO) {
-        try {
-            val snapshot = loadSnapshot()
-            val bytes = XlsxCodec.write(BackupExcel.toSheets(snapshot))
-            app.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
-                ?: return@withContext BackupResult(false, "无法写入所选位置")
-            BackupResult(true, "已导出 Excel：${snapshot.totalRows()} 条记录（不含 PDF 文件）")
-        } catch (e: Exception) {
-            BackupResult(false, "导出 Excel 失败：${e.message ?: e.javaClass.simpleName}")
-        }
-    }
-
-    suspend fun exportTemplateTo(uri: Uri): BackupResult = withContext(Dispatchers.IO) {
-        try {
-            val bytes = XlsxCodec.write(BackupExcel.template())
-            app.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
-                ?: return@withContext BackupResult(false, "无法写入所选位置")
-            BackupResult(true, "已保存 Excel 空白模板（含填写说明）")
-        } catch (e: Exception) {
-            BackupResult(false, "模板保存失败：${e.message ?: e.javaClass.simpleName}")
-        }
-    }
-
-    suspend fun importExcelFrom(uri: Uri): BackupResult = withContext(Dispatchers.IO) {
-        try {
-            val bytes = app.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                ?: return@withContext BackupResult(false, "无法读取所选文件")
-            val tables = try {
-                XlsxCodec.read(bytes)
-            } catch (e: Exception) {
-                return@withContext BackupResult(false, "无法读取 Excel 文件（请使用 .xlsx 模板）")
-            }
-            val parsed = BackupExcel.parse(tables)
-            if (parsed.errors.isNotEmpty() || parsed.snapshot == null) {
-                return@withContext BackupResult(
-                    false,
-                    "Excel 校验未通过（${parsed.errors.size} 处），未改动任何数据",
-                    parsed.errors
-                )
-            }
-            val snapshot = parsed.snapshot!!
-            val existingByHash = backupDao.getLabReports().associateBy { it.fileHash }
-            val reports = snapshot.labReports.map { r ->
-                val oldPath = existingByHash[r.fileHash]?.pdfPath
-                val validPath = oldPath?.takeIf { it.isNotBlank() && File(it).exists() }.orEmpty()
-                r.copy(pdfPath = validPath)
-            }
-            val finalSnapshot = snapshot.copy(labReports = reports)
-            replaceAll(finalSnapshot)
-            val metaOnly = reports.count { it.pdfPath.isBlank() }
-            val msg = "已覆盖导入 ${finalSnapshot.totalRows()} 条记录" +
-                if (metaOnly > 0) "；其中 $metaOnly 份体检报告仅有元数据（PDF 未随 Excel 导入）" else ""
-            BackupResult(true, msg)
-        } catch (e: Exception) {
-            BackupResult(false, "Excel 导入失败：${e.message ?: e.javaClass.simpleName}")
-        }
     }
 }

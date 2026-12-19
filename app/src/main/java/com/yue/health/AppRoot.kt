@@ -245,8 +245,7 @@ fun AppRoot(openCycleTabSignal: Int = 0) {
                 PageSurface {
                     CycleScreen(
                         onOpenSettings = { navController.navigate(ROUTE_SETTINGS) { launchSingleTop = true } },
-                        onOpenRecords = { navController.navigate(ROUTE_CYCLE_RECORDS) { launchSingleTop = true } },
-                        onOpenCycleSettings = { navController.navigate(ROUTE_CYCLE_SETTINGS) { launchSingleTop = true } }
+                        onOpenRecords = { navController.navigate(ROUTE_CYCLE_RECORDS) { launchSingleTop = true } }
                     )
                 }
             }

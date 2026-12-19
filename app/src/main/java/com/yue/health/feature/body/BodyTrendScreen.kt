@@ -272,6 +272,7 @@ fun BodyTrendScreen(
             fields = state.fields,
             values = state.values,
             initialDate = sheetDate,
+            onlyFieldId = field.id,
             onDismiss = { sheetOpen = false },
             onSave = { date, inputs, note, onResult ->
                 vm.saveDay(date, inputs, note, onResult)

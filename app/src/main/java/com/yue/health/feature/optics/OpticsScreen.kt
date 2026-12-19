@@ -35,6 +35,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.yue.health.core.design.HealthTopBar
 import com.yue.health.core.design.HealthCard
 import com.yue.health.core.design.InkPillButton
 
@@ -63,11 +64,7 @@ fun OpticsScreen(
     val latestExam = state.exams.firstOrNull()
 
     Column(modifier = Modifier.fillMaxSize()) {
-        OpticsTopBar(title = "眼镜") {
-            IconButton(onClick = onOpenSettings) {
-                Icon(Icons.Rounded.Settings, contentDescription = "设置")
-            }
-        }
+        HealthTopBar(title = "眼镜", onOpenSettings = onOpenSettings)
 
         Column(
             modifier = Modifier

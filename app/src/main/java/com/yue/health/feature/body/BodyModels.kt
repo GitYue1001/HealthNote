@@ -219,3 +219,53 @@ fun validateNewField(
     if (existingFields.any { it.name.trim().equals(n, ignoreCase = true) }) return "已有同名字段「$n」"
     return null
 }
+
+// ---------------- 记录弹层（单指标 / 全部指标） ----------------
+
+/** 记录弹层展示的字段：onlyFieldId 非空时只保留该指标（身体界面点指标卡进入），为空时展示全部（右上角「＋ 记录」）。 */
+fun bodySheetFields(fields: List<BodyField>, onlyFieldId: Long?): List<BodyField> =
+    if (onlyFieldId == null) fields else fields.filter { it.id == onlyFieldId }
+
+/** 弹层某日期的预填文本（只包含当前可见字段；单项模式不带出其它指标）。 */
+fun bodySheetPrefill(
+    fields: List<BodyField>,
+    values: List<BodyValue>,
+    date: LocalDate,
+    onlyFieldId: Long? = null
+): Map<Long, String> {
+    val active = bodySheetFields(fields, onlyFieldId)
+    val byField = values.filter { it.date == date }.associateBy { it.fieldId }
+    return active.associate { f -> f.id to (byField[f.id]?.let { f.format(it.value) } ?: "") }
+}
+
+/** 弹层某日期的备注：单项模式只取该指标当天的备注，全部模式取当天任一非空备注。 */
+fun bodySheetNote(
+    fields: List<BodyField>,
+    values: List<BodyValue>,
+    date: LocalDate,
+    onlyFieldId: Long? = null
+): String {
+    val activeIds = bodySheetFields(fields, onlyFieldId).map { it.id }.toSet()
+    return values.firstOrNull { it.date == date && it.fieldId in activeIds && !it.note.isNullOrBlank() }?.note.orEmpty()
+}
+
+/** 弹层该日期是否已有当前可见字段的记录。 */
+fun bodySheetHasExisting(
+    fields: List<BodyField>,
+    values: List<BodyValue>,
+    date: LocalDate,
+    onlyFieldId: Long? = null
+): Boolean {
+    val activeIds = bodySheetFields(fields, onlyFieldId).map { it.id }.toSet()
+    return values.any { it.date == date && it.fieldId in activeIds }
+}
+
+/** 保存时所有可见字段都未填写的提示。 */
+fun bodySheetBlankError(fields: List<BodyField>, onlyFieldId: Long?): String {
+    val active = bodySheetFields(fields, onlyFieldId)
+    return if (onlyFieldId != null && active.size == 1) {
+        "请填写${active.first().name}；如需删除请到趋势页删除"
+    } else {
+        "至少填写一项数值；如需删除请到趋势页删除对应字段"
+    }
+}

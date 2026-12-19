@@ -44,6 +44,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.yue.health.core.design.ChoiceChip
 import com.yue.health.core.design.HealthCard
+import com.yue.health.core.design.HealthTopBar
 import com.yue.health.core.design.InkPillButton
 import com.yue.health.core.design.MedAmber
 
@@ -67,16 +68,9 @@ fun MedScreen(
     var addingAllergy by remember { mutableStateOf(false) }
     var deletingAllergy by remember { mutableStateOf<AllergyRecord?>(null) }
 
-    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(text = "药品", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-            IconButton(onClick = onOpenSettings) {
-                Icon(Icons.Rounded.Settings, contentDescription = "设置")
-            }
-        }
+    Column(modifier = Modifier.fillMaxSize()) {
+        HealthTopBar(title = "药品", onOpenSettings = onOpenSettings)
+        Column(modifier = Modifier.fillMaxWidth().weight(1f).padding(horizontal = 16.dp)) {
         Spacer(Modifier.height(8.dp))
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -214,6 +208,7 @@ fun MedScreen(
                 onClick = { addingAllergy = true },
                 modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)
             )
+        }
         }
     }
 

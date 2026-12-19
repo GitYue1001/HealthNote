@@ -37,22 +37,13 @@ import java.time.LocalDate
 private fun inputPattern(decimals: Int): Regex =
     if (decimals <= 0) Regex("^\\d{0,5}$") else Regex("^\\d{0,5}(\\.\\d{0,$decimals})?$")
 
-private fun valuesOn(values: List<BodyValue>, date: LocalDate): List<BodyValue> =
-    values.filter { it.date == date }
-
-private fun prefillTexts(fields: List<BodyField>, values: List<BodyValue>, date: LocalDate): Map<Long, String> {
-    val byField = valuesOn(values, date).associateBy { it.fieldId }
-    return fields.associate { f -> f.id to (byField[f.id]?.let { f.format(it.value) } ?: "") }
-}
-
-private fun noteOn(values: List<BodyValue>, date: LocalDate): String =
-    valuesOn(values, date).firstOrNull { !it.note.isNullOrBlank() }?.note.orEmpty()
-
 /**
- * 身体数据记录弹层（按天编辑）：日期 + 当前全部字段（7 项预设 + 自定义）输入框 + 备注。
- * - 选择已有数据的日期时自动带入当天各字段数值与备注（字段之间相互独立）；
- * - 清空某一项并保存只会删除该字段当天的数据，其他字段不受影响；
- * - 所有字段均留空时不允许保存。
+ * 身体数据记录弹层（按天编辑）：日期 + 字段输入框 + 备注。
+ * - [onlyFieldId] 非空（身体界面点某个指标卡 / 趋势页「＋ 记录一次」）：只显示并只提交该指标；
+ * - [onlyFieldId] 为空（首页右上角「＋ 记录」）：显示全部字段（7 项预设 + 自定义）；
+ * - 选择已有数据的日期时自动带入当天可见字段的数值与备注（字段之间相互独立）；
+ * - 全部字段模式：清空某一项并保存只会删除该字段当天的数据，其他字段不受影响；
+ * - 所有可见字段均留空时不允许保存。
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -60,20 +51,23 @@ fun BodyRecordEditSheet(
     fields: List<BodyField>,
     values: List<BodyValue>,
     initialDate: LocalDate,
+    onlyFieldId: Long? = null,
     onDismiss: () -> Unit,
     onSave: (date: LocalDate, inputs: Map<Long, Double?>, note: String?, onResult: (String?) -> Unit) -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scheme = MaterialTheme.colorScheme
+    val activeFields = remember(fields, onlyFieldId) { bodySheetFields(fields, onlyFieldId) }
+    val singleName = activeFields.singleOrNull()?.takeIf { onlyFieldId != null }?.name
     var date by remember(initialDate) { mutableStateOf(initialDate) }
-    var texts by remember(initialDate) { mutableStateOf(prefillTexts(fields, values, initialDate)) }
-    var note by remember(initialDate) { mutableStateOf(noteOn(values, initialDate)) }
+    var texts by remember(initialDate) { mutableStateOf(bodySheetPrefill(fields, values, initialDate, onlyFieldId)) }
+    var note by remember(initialDate) { mutableStateOf(bodySheetNote(fields, values, initialDate, onlyFieldId)) }
     var fieldErrors by remember { mutableStateOf<Map<Long, String>>(emptyMap()) }
     var generalError by remember { mutableStateOf<String?>(null) }
     var showDatePicker by remember { mutableStateOf(false) }
 
     val latestByField = remember(fields, values) { latestValuesByField(fields, values) }
-    val hasExisting = remember(values, date) { valuesOn(values, date).isNotEmpty() }
+    val hasExisting = remember(values, date) { bodySheetHasExisting(fields, values, date, onlyFieldId) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -88,7 +82,7 @@ fun BodyRecordEditSheet(
                 .padding(bottom = 28.dp)
         ) {
             Text(
-                text = "记录身体数据",
+                text = if (singleName != null) "记录 · $singleName" else "记录身体数据",
                 style = MaterialTheme.typography.titleLarge
             )
             Spacer(Modifier.height(8.dp))
@@ -101,14 +95,18 @@ fun BodyRecordEditSheet(
             if (hasExisting) {
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    text = "该日期已有记录，已带入原有数值；清空某一项并保存，只会删除该字段当天的数据。",
+                    text = if (singleName != null) {
+                        "该日期已有「$singleName」记录，已带入原有数值；保存只更新这一项，同天其它指标不受影响。"
+                    } else {
+                        "该日期已有记录，已带入原有数值；清空某一项并保存，只会删除该字段当天的数据。"
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = scheme.onSurfaceVariant
                 )
             }
             Spacer(Modifier.height(10.dp))
 
-            fields.forEach { field ->
+            activeFields.forEach { field ->
                 val placeholder = when {
                     hasExisting && fieldErrors[field.id] == null -> "未填写"
                     latestByField[field.id] != null -> "上次：${field.format(latestByField[field.id]!!)}"
@@ -169,7 +167,7 @@ fun BodyRecordEditSheet(
                     onClick = {
                         val parsed = mutableMapOf<Long, Double?>()
                         val errors = mutableMapOf<Long, String>()
-                        fields.forEach { field ->
+                        activeFields.forEach { field ->
                             val (value, error) = parseFieldInput(field, texts[field.id].orEmpty())
                             if (error != null) errors[field.id] = error else parsed[field.id] = value
                         }
@@ -179,7 +177,7 @@ fun BodyRecordEditSheet(
                             return@InkPillButton
                         }
                         if (parsed.values.all { it == null }) {
-                            generalError = "至少填写一项数值；如需删除请到趋势页删除对应字段"
+                            generalError = bodySheetBlankError(fields, onlyFieldId)
                             return@InkPillButton
                         }
                         onSave(date, parsed, note) { err ->
@@ -197,8 +195,8 @@ fun BodyRecordEditSheet(
             onDismiss = { showDatePicker = false },
             onConfirm = { picked ->
                 date = picked
-                texts = prefillTexts(fields, values, picked)
-                note = noteOn(values, picked)
+                texts = bodySheetPrefill(fields, values, picked, onlyFieldId)
+                note = bodySheetNote(fields, values, picked, onlyFieldId)
                 fieldErrors = emptyMap()
                 generalError = null
                 showDatePicker = false

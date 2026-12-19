@@ -218,4 +218,37 @@ class BodyModelsTest {
         val before = listOf(val1(1, weight.id, today.minusDays(30).toString(), 60.0))
         assertFalse(trendPoints(before, weight.id, today, TrendRange.D30).isNotEmpty())
     }
+
+    @Test
+    fun sheet_single_field_only_lists_and_prefills_that_metric() {
+        val date = LocalDate.parse("2026-12-19")
+        val values = listOf(
+            val1(1, weight.id, "2026-12-19", 68.2, "体重新备注"),
+            val1(2, height.id, "2026-12-19", 165.0, "身高备注")
+        )
+        // 单项模式：只展示体重，不带出身高
+        assertEquals(listOf(weight.id), bodySheetFields(fields, weight.id).map { it.id })
+        assertEquals(mapOf(weight.id to "68.2"), bodySheetPrefill(fields, values, date, weight.id))
+        assertEquals("体重新备注", bodySheetNote(fields, values, date, weight.id))
+        assertTrue(bodySheetHasExisting(fields, values, date, weight.id))
+        // 全部模式：全部字段 + 当天任一备注
+        assertEquals(fields.size, bodySheetFields(fields, null).size)
+        assertEquals("68.2", bodySheetPrefill(fields, values, date, null)[weight.id])
+        assertEquals(height.format(165.0), bodySheetPrefill(fields, values, date, null)[height.id])
+    }
+
+    @Test
+    fun sheet_single_field_without_record_is_blank_and_not_existing() {
+        val date = LocalDate.parse("2026-12-19")
+        val values = listOf(val1(1, height.id, "2026-12-19", 165.0))
+        assertEquals(mapOf(weight.id to ""), bodySheetPrefill(fields, values, date, weight.id))
+        assertEquals("", bodySheetNote(fields, values, date, weight.id))
+        assertFalse(bodySheetHasExisting(fields, values, date, weight.id))
+    }
+
+    @Test
+    fun sheet_blank_error_names_single_metric_and_keeps_generic_for_all() {
+        assertEquals("请填写体重；如需删除请到趋势页删除", bodySheetBlankError(fields, weight.id))
+        assertEquals("至少填写一项数值；如需删除请到趋势页删除对应字段", bodySheetBlankError(fields, null))
+    }
 }

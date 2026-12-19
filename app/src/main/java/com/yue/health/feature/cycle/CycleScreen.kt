@@ -24,13 +24,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowDropDown
-import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -53,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.yue.health.core.design.HealthCard
+import com.yue.health.core.design.HealthTopBar
 import com.yue.health.core.design.InkPillButton
 import com.yue.health.core.design.MonthPickerScreen
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -69,14 +66,13 @@ private val PAGER_END_MONTH = YearMonth.of(2035, 12)
 
 /**
  * 经期主页（方案 §2.3，参考小米运动健康「女性健康」页）：
- * 顶栏居中标题 + 月份下拉 + 右上角菜单；白底主卡（今日状态 / 图例 / 月历 / 标记操作）；
- * 主卡下方统计小字、历史记录卡与固定免责声明。
+ * 顶栏居中标题 + 月份下拉 + 右上角设置齿轮（与其它页面统一顶栏）；白底主卡（今日状态 / 图例 / 月历 / 标记操作）；
+ * 主卡下方统计小字、经期记录卡（最近 2 条，点击进完整列表）与固定免责声明。
  */
 @Composable
 fun CycleScreen(
     onOpenSettings: () -> Unit,
     onOpenRecords: () -> Unit,
-    onOpenCycleSettings: () -> Unit,
     vm: CycleViewModel = viewModel()
 ) {
     val state by vm.uiState.collectAsStateWithLifecycle()
@@ -109,7 +105,6 @@ fun CycleScreen(
             .collect { page -> yearMonthText = monthForPage(page).toString() }
     }
 
-    var menuExpanded by remember { mutableStateOf(false) }
     var showMonthPicker by remember { mutableStateOf(false) }
     var showFirstRun by remember { mutableStateOf(false) }
     var showReminderPrompt by remember { mutableStateOf(false) }
@@ -154,19 +149,12 @@ fun CycleScreen(
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        // ---- 顶栏：居中标题 + 月份下拉，右上角 ⋮ ----
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 4.dp)
-        ) {
-            Column(
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .padding(vertical = 6.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text(text = "经期", style = MaterialTheme.typography.titleLarge)
+        // ---- 顶栏：居中标题 + 月份下拉，右上角设置齿轮（统一顶栏） ----
+        HealthTopBar(
+            title = "经期",
+            onOpenSettings = onOpenSettings,
+            centered = true,
+            subtitle = {
                 Row(
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
@@ -187,22 +175,7 @@ fun CycleScreen(
                     )
                 }
             }
-            Box(modifier = Modifier.align(Alignment.CenterEnd)) {
-                IconButton(onClick = { menuExpanded = true }) {
-                    Icon(Icons.Rounded.MoreVert, contentDescription = "更多")
-                }
-                DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
-                    DropdownMenuItem(
-                        text = { Text("经期记录") },
-                        onClick = { menuExpanded = false; onOpenRecords() }
-                    )
-                    DropdownMenuItem(
-                        text = { Text("周期与提醒设置") },
-                        onClick = { menuExpanded = false; onOpenCycleSettings() }
-                    )
-                }
-            }
-        }
+        )
 
         Column(
             modifier = Modifier
@@ -393,13 +366,19 @@ fun CycleScreen(
                 }
             }
 
-            // ---- 历史记录 ----
+            // ---- 经期记录（最近两条，点击标题 / 全部进入完整列表） ----
             if (hasRecords) {
                 Spacer(Modifier.height(12.dp))
                 HealthCard(contentPadding = PaddingValues(16.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { onOpenRecords() },
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         Text(
-                            text = "历史记录",
+                            text = "经期记录",
                             style = MaterialTheme.typography.titleMedium,
                             modifier = Modifier.weight(1f)
                         )
@@ -407,14 +386,11 @@ fun CycleScreen(
                             text = "全部",
                             style = MaterialTheme.typography.bodySmall,
                             color = scheme.onSurfaceVariant,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .clickable { onOpenRecords() }
-                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)
                         )
                     }
                     Spacer(Modifier.height(2.dp))
-                    val recent = state.records.sortedByDescending { it.startDate }.take(3)
+                    val recent = state.records.sortedByDescending { it.startDate }.take(2)
                     recent.forEachIndexed { index, record ->
                         CycleHistoryRow(
                             record = record,

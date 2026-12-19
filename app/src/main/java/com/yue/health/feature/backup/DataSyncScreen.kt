@@ -51,10 +51,9 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * 数据与同步（v1.10.0，入口在设置页）：
+ * 数据与同步（v1.10.0 起，入口在设置页）：
  * 1) 本地备份压缩包（JSON + PDF）导出 / 导入覆盖恢复；
- * 2) Excel 导出 / 模板下载 / 覆盖导入（仅结构化数据 + 体检元数据，不含 PDF）；
- * 3) WebDAV 同步（本机密码 Keystore 加密存储，默认开启「修改后自动上传」）。
+ * 2) WebDAV 同步（本机密码 Keystore 加密存储，默认开启「修改后自动上传」）。
  */
 @Composable
 fun DataSyncScreen(onBack: () -> Unit) {
@@ -80,7 +79,6 @@ fun DataSyncScreen(onBack: () -> Unit) {
     var passwordSaved by remember { mutableStateOf(false) }
 
     var pendingZip by remember { mutableStateOf<Uri?>(null) }
-    var pendingExcel by remember { mutableStateOf<Uri?>(null) }
     var confirmDownload by remember { mutableStateOf(false) }
     var conflictMessage by remember { mutableStateOf<String?>(null) }
 
@@ -109,29 +107,9 @@ fun DataSyncScreen(onBack: () -> Unit) {
             try { showImportResult(repo.exportZipTo(uri)) } finally { busy = false }
         }
     }
-    val createXlsx = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
-    ) { uri ->
-        if (uri != null) scope.launch {
-            busy = true
-            try { showImportResult(repo.exportExcelTo(uri)) } finally { busy = false }
-        }
-    }
-    val createTemplate = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
-    ) { uri ->
-        if (uri != null) scope.launch {
-            busy = true
-            try { showImportResult(repo.exportTemplateTo(uri)) } finally { busy = false }
-        }
-    }
     val openZip = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) pendingZip = uri
     }
-    val openXlsx = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) pendingExcel = uri
-    }
-
     /** 保存 WebDAV 配置；密码留空表示不修改已有密文。返回 null 成功，否则为错误文案。 */
     suspend fun persistConfig(): String? {
         val trimmedUrl = url.trim().trimEnd('/')
@@ -216,12 +194,12 @@ fun DataSyncScreen(onBack: () -> Unit) {
                 }
             }
 
-            // ---------------- 本地备份与 Excel ----------------
+            // ---------------- 本地备份 ----------------
             HealthCard {
-                Text("备份与 Excel", style = MaterialTheme.typography.titleMedium)
+                Text("备份", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    text = "备份压缩包（.zip）为明文，包含 backup.json（全部结构化数据及体检报告日期/机构/备注等元数据）和 PDF 文件；Excel（.xlsx）不含 PDF 文件，仅含体检报告元数据。",
+                    text = "备份压缩包（.zip）为明文，包含 backup.json（全部结构化数据及体检报告日期/机构/备注等元数据）和 PDF 文件。",
                     style = MaterialTheme.typography.bodySmall,
                     color = scheme.onSurfaceVariant
                 )
@@ -239,26 +217,6 @@ fun DataSyncScreen(onBack: () -> Unit) {
                     style = MaterialTheme.typography.bodySmall,
                     color = scheme.onSurfaceVariant
                 )
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    TextButton(onClick = {
-                        createXlsx.launch("HealthNote-数据-${todayStamp()}.xlsx")
-                    }, enabled = !busy) { Text("导出 Excel") }
-                    TextButton(onClick = {
-                        createTemplate.launch("HealthNote-Excel模板.xlsx")
-                    }, enabled = !busy) { Text("下载模板") }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    TextButton(onClick = {
-                        openXlsx.launch(
-                            arrayOf(
-                                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                                "application/vnd.ms-excel",
-                                "*/*"
-                            )
-                        )
-                    }, enabled = !busy) { Text("从 Excel 覆盖导入") }
-                }
             }
 
             // ---------------- WebDAV 同步 ----------------
@@ -403,24 +361,6 @@ fun DataSyncScreen(onBack: () -> Unit) {
                     }) { Text("覆盖恢复") }
                 },
                 dismissButton = { TextButton(onClick = { pendingZip = null }) { Text("取消") } }
-            )
-        }
-        pendingExcel?.let { uri ->
-            AlertDialog(
-                onDismissRequest = { if (!busy) pendingExcel = null },
-                title = { Text("从 Excel 覆盖导入") },
-                text = {
-                    Text("将按 Excel 模板内容覆盖本机各模块数据；体检报告只恢复元数据（PDF 不在 Excel 中）。校验不通过时不会改动任何数据，确定继续？")
-                },
-                confirmButton = {
-                    TextButton(enabled = !busy, onClick = {
-                        pendingExcel = null
-                        launchOp {
-                            showImportResult(repo.importExcelFrom(uri))
-                        }
-                    }) { Text("覆盖导入") }
-                },
-                dismissButton = { TextButton(onClick = { pendingExcel = null }) { Text("取消") } }
             )
         }
         if (confirmDownload) {

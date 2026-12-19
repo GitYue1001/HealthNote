@@ -64,6 +64,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.yue.health.core.db.BodyPreset
 import com.yue.health.core.design.BodyTeal
 import com.yue.health.core.design.HealthCard
+import com.yue.health.core.design.HealthTopBar
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import kotlin.math.roundToInt
@@ -108,6 +109,8 @@ fun BodyScreen(
     val latestFields by rememberUpdatedState(state.fields)
     var sheetOpen by remember { mutableStateOf(false) }
     var sheetDate by remember { mutableStateOf(today) }
+    // null = 右上角「＋ 记录」弹全部指标；非空 = 点某个指标卡只弹这一项
+    var sheetFieldId by remember { mutableStateOf<Long?>(null) }
 
     // ---- 拖动排序状态 ----
     val cardBounds = remember { mutableStateMapOf<Long, Rect>() }
@@ -206,24 +209,15 @@ fun BodyScreen(
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             // ---- 顶栏 ----
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 16.dp, end = 4.dp, top = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "身体",
-                    style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.weight(1f)
-                )
-                TextButton(onClick = { sheetDate = today; sheetOpen = true }) {
-                    Text("＋ 记录", style = MaterialTheme.typography.labelLarge)
+            HealthTopBar(
+                title = "身体",
+                onOpenSettings = onOpenSettings,
+                actions = {
+                    TextButton(onClick = { sheetFieldId = null; sheetDate = today; sheetOpen = true }) {
+                        Text("＋ 记录", style = MaterialTheme.typography.labelLarge)
+                    }
                 }
-                IconButton(onClick = onOpenSettings) {
-                    Icon(Icons.Rounded.Settings, contentDescription = "设置")
-                }
-            }
+            )
 
             Column(
                 modifier = Modifier
@@ -442,6 +436,7 @@ fun BodyScreen(
                                         field = field,
                                         onClick = {
                                             if (canClick()) {
+                                                sheetFieldId = field.id
                                                 sheetDate = today
                                                 sheetOpen = true
                                             }
@@ -526,7 +521,8 @@ fun BodyScreen(
             fields = state.fields,
             values = state.values,
             initialDate = sheetDate,
-            onDismiss = { sheetOpen = false },
+            onlyFieldId = sheetFieldId,
+            onDismiss = { sheetOpen = false; sheetFieldId = null },
             onSave = { date, inputs, note, onResult ->
                 vm.saveDay(date, inputs, note, onResult)
             }

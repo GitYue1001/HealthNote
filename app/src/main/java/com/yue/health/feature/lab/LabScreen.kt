@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.yue.health.core.design.HealthCard
+import com.yue.health.core.design.HealthTopBar
 import com.yue.health.core.design.InkPillButton
 import com.yue.health.feature.lock.AppLock
 import com.yue.health.core.design.PlainField
@@ -80,22 +81,14 @@ fun LabScreen(
         }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 16.dp)
-    ) {
-        Row(
+    Column(modifier = Modifier.fillMaxSize()) {
+        HealthTopBar(title = "体检", onOpenSettings = onOpenSettings)
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .weight(1f)
+                .padding(horizontal = 16.dp)
         ) {
-            Text(text = "体检", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-            IconButton(onClick = onOpenSettings) {
-                Icon(Icons.Rounded.Settings, contentDescription = "设置")
-            }
-        }
         Spacer(Modifier.height(12.dp))
 
         if (message != null) {
@@ -230,6 +223,7 @@ fun LabScreen(
             }
         )
     }
+        }
     }
 }
 

@@ -232,9 +232,9 @@ fun SettingsScreen(
             HealthCard {
                 Text(text = "数据与同步", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(4.dp))
-                ActionRow(label = "备份、Excel 与 WebDAV 同步", enabled = true, onClick = onOpenDataSync)
+                ActionRow(label = "备份与 WebDAV 同步", enabled = true, onClick = onOpenDataSync)
                 Text(
-                    text = "导出 / 导入备份压缩包与 Excel，配置 WebDAV 同步（修改后默认自动上传）。",
+                    text = "导出 / 导入备份压缩包与 WebDAV 同步（修改后默认自动上传）。",
                     style = MaterialTheme.typography.bodySmall,
                     color = scheme.onSurfaceVariant
                 )
