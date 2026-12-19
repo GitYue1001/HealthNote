@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material3.AlertDialog
@@ -287,7 +288,8 @@ private fun BatchEditDialog(
     var remindDays by remember { mutableStateOf(initial?.remindDaysBefore?.takeIf { it > 0 } ?: defaultRemindDays) }
     var note by remember { mutableStateOf(initial?.note ?: "") }
     var error by remember { mutableStateOf<String?>(null) }
-    var showDatePicker by remember { mutableStateOf(false) }
+    var showExpiryPicker by remember { mutableStateOf(false) }
+    var showPurchasePicker by remember { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -308,15 +310,29 @@ private fun BatchEditDialog(
                 }
                 OutlinedTextField(
                     value = expiryText, onValueChange = { expiryText = it; error = null },
-                    label = { Text("有效期（必填，yyyy-MM-dd）") }, singleLine = true,
+                    label = { Text("有效期（必填）") }, singleLine = true,
                     isError = error != null,
+                    trailingIcon = {
+                        IconButton(onClick = { showExpiryPicker = true }) {
+                            Icon(Icons.Rounded.CalendarMonth, contentDescription = "选择有效期")
+                        }
+                    },
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
                 )
-                TextButton(onClick = { showDatePicker = true }) { Text("选择日期…") }
                 OutlinedTextField(
-                    value = purchaseText, onValueChange = { purchaseText = it },
+                    value = purchaseText, onValueChange = { purchaseText = it; error = null },
                     label = { Text("购买日期（可选）") }, singleLine = true,
+                    trailingIcon = {
+                        IconButton(onClick = { showPurchasePicker = true }) {
+                            Icon(Icons.Rounded.CalendarMonth, contentDescription = "选择购买日期")
+                        }
+                    },
                     modifier = Modifier.fillMaxWidth()
+                )
+                Text(
+                    text = "支持 2026-03-01 / 2026.3.1 / 20260301 / 2026年3月 等",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = scheme.onSurfaceVariant
                 )
                 OutlinedTextField(
                     value = storage, onValueChange = { storage = it },
@@ -349,41 +365,64 @@ private fun BatchEditDialog(
         },
         confirmButton = {
             TextButton(onClick = {
-                val expiry = runCatching { LocalDate.parse(expiryText.trim()) }.getOrNull()
+                val expiry = parseFlexibleDate(expiryText)
                 if (expiry == null) {
-                    error = "有效期格式应为 yyyy-MM-dd"
+                    error = "日期无法识别，可输入 2026-03-01 / 20260301 / 2026年3月 等"
                 } else {
                     val qty = quantity.trim().toDoubleOrNull() ?: 0.0
-                    val purchase = purchaseText.trim().takeIf { it.isNotEmpty() }
-                        ?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
-                    onConfirm(
-                        MedicationBatch(
-                            id = initial?.id ?: 0L,
-                            medicationId = medicationId,
-                            quantity = qty,
-                            unit = unit.trim(),
-                            expiryDate = expiry,
-                            purchaseDate = purchase,
-                            storageLocation = storage.trim(),
-                            remindDaysBefore = remindDays,
-                            note = note.trim()
+                    val purchaseTextTrimmed = purchaseText.trim()
+                    val purchase = if (purchaseTextTrimmed.isEmpty()) {
+                        null
+                    } else {
+                        parseFlexibleDate(purchaseTextTrimmed)
+                    }
+                    if (purchaseTextTrimmed.isNotEmpty() && purchase == null) {
+                        error = "购买日期无法识别，可输入 2026-03-01 / 20260301 等"
+                    } else {
+                        onConfirm(
+                            MedicationBatch(
+                                id = initial?.id ?: 0L,
+                                medicationId = medicationId,
+                                quantity = qty,
+                                unit = unit.trim(),
+                                expiryDate = expiry,
+                                purchaseDate = purchase,
+                                storageLocation = storage.trim(),
+                                remindDaysBefore = remindDays,
+                                note = note.trim()
+                            )
                         )
-                    )
+                    }
                 }
             }) { Text("保存") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } }
     )
 
-    if (showDatePicker) {
+    // 有效期日历：允许选未来日期
+    if (showExpiryPicker) {
         com.yue.health.core.design.HealthDatePickerDialog(
-            initial = runCatching { LocalDate.parse(expiryText.trim()) }.getOrNull() ?: LocalDate.now(),
+            initial = parseFlexibleDate(expiryText) ?: LocalDate.now(),
             allowFuture = true,
-            onDismiss = { showDatePicker = false },
+            onDismiss = { showExpiryPicker = false },
             onConfirm = {
                 expiryText = it.toString()
                 error = null
-                showDatePicker = false
+                showExpiryPicker = false
+            }
+        )
+    }
+
+    // 购买日期日历：只允许选过去
+    if (showPurchasePicker) {
+        com.yue.health.core.design.HealthDatePickerDialog(
+            initial = parseFlexibleDate(purchaseText),
+            allowFuture = false,
+            onDismiss = { showPurchasePicker = false },
+            onConfirm = {
+                purchaseText = it.toString()
+                error = null
+                showPurchasePicker = false
             }
         )
     }

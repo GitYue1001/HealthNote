@@ -85,6 +85,50 @@ fun expiryStatus(expiry: LocalDate, today: LocalDate, remindDaysBefore: Int): Ex
 fun daysUntilExpiry(expiry: LocalDate, today: LocalDate): Long =
     expiry.toEpochDay() - today.toEpochDay()
 
+/** 年月 → 该月最后一天（药盒「有效期至 2026年03月」习惯）；月份非法返回 null。 */
+private fun monthEndOfYearMonth(year: Int, month: Int): LocalDate? {
+    if (month !in 1..12) return null
+    return runCatching { java.time.YearMonth.of(year, month).atEndOfMonth() }.getOrNull()
+}
+
+/**
+ * 柔性日期解析（1.8.1）：兼容药盒常见写法，解析失败返回 null。
+ * 支持：
+ * - 完整日期：yyyy-MM-dd / yyyy/M/d / yyyy.M.d（- / . 分隔，月日可不补零，如 2026-3-1）
+ * - 8 位纯数字：20260301
+ * - 只到月（取该月最后一天）：2026-03 / 2026.3 / 202603 / 2026年3月
+ */
+fun parseFlexibleDate(raw: String): LocalDate? {
+    val text = raw.trim()
+    if (text.isEmpty()) return null
+    // 中文年月：2026年3月
+    Regex("^(\\d{4})年(\\d{1,2})月$").find(text)?.let {
+        val (y, m) = it.destructured
+        return monthEndOfYearMonth(y.toInt(), m.toInt())
+    }
+    // 8 位纯数字完整日期
+    if (Regex("^\\d{8}$").matches(text)) {
+        return runCatching {
+            LocalDate.of(
+                text.substring(0, 4).toInt(),
+                text.substring(4, 6).toInt(),
+                text.substring(6, 8).toInt()
+            )
+        }.getOrNull()
+    }
+    // 6 位纯数字年月
+    if (Regex("^\\d{6}$").matches(text)) {
+        return monthEndOfYearMonth(text.substring(0, 4).toInt(), text.substring(4, 6).toInt())
+    }
+    // 分隔符形式（允许 - / . 任意混用）：带日 或 只到月
+    Regex("^(\\d{4})[-/.](\\d{1,2})(?:[-/.](\\d{1,2}))?$").find(text)?.let {
+        val (y, m, d) = it.destructured
+        if (d.isEmpty()) return monthEndOfYearMonth(y.toInt(), m.toInt())
+        return runCatching { LocalDate.of(y.toInt(), m.toInt(), d.toInt()) }.getOrNull()
+    }
+    return null
+}
+
 /** 一个批次的提醒提前天数（批次未配置时用全局默认）。 */
 fun effectiveRemindDays(batch: MedicationBatch, defaultDays: Int): Int =
     if (batch.remindDaysBefore > 0) batch.remindDaysBefore else defaultDays

@@ -41,15 +41,17 @@ private const val YEAR_ANCHOR_SPAN = 1_000_000
 /**
  * 全屏月份选择页（参考小米运动健康「历史数据」样式）：
  * 左上 ← 返回、标题「选择月份」+ 当前显示月份；按年分组纵向滚动，年份粉色大字，4 列排 1–12 月；
- * 当前显示月为粉底圆形；未来月份整组置灰不可选。
- * 年份不设下限，可一直向上翻；经期主页选月和日期选择弹窗里的月份入口共用本页面。
+ * 当前显示月为粉底圆形；默认未来月份整组置灰不可选，[maxMonth] 晚于 [todayMonth] 时放开到该月
+ * （有效期等允许选未来的日期弹窗传入其上界）；年份不设下限，可一直向上翻。
+ * 经期主页选月、各日期选择弹窗里的月份入口共用本页面。
  */
 @Composable
 fun MonthPickerScreen(
     current: YearMonth,
     todayMonth: YearMonth,
     onBack: () -> Unit,
-    onSelect: (YearMonth) -> Unit
+    onSelect: (YearMonth) -> Unit,
+    maxMonth: YearMonth = todayMonth
 ) {
     val scheme = MaterialTheme.colorScheme
     Dialog(
@@ -85,7 +87,7 @@ fun MonthPickerScreen(
 
                 // 年份列表向上不设下限：用一个足够大的锚点索引做起点，index 递减即年份递减，
                 // 用户可以一直往上翻（锚点跨度约 100 万年，远在 YearMonth 支持范围内）。
-                val maxYear = maxOf(todayMonth.year, current.year) + 1
+                val maxYear = maxOf(maxMonth.year, current.year) + 1
                 val anchorIndex = YEAR_ANCHOR_SPAN
                 val totalYears = anchorIndex + (maxYear - current.year) + 1
                 val listState = rememberLazyListState(initialFirstVisibleItemIndex = anchorIndex)
@@ -99,7 +101,7 @@ fun MonthPickerScreen(
                         YearMonthBlock(
                             year = year,
                             current = current,
-                            todayMonth = todayMonth,
+                            maxMonth = maxMonth,
                             onSelect = onSelect
                         )
                     }
@@ -113,11 +115,11 @@ fun MonthPickerScreen(
 private fun YearMonthBlock(
     year: Int,
     current: YearMonth,
-    todayMonth: YearMonth,
+    maxMonth: YearMonth,
     onSelect: (YearMonth) -> Unit
 ) {
     val scheme = MaterialTheme.colorScheme
-    val yearSelectable = year <= todayMonth.year
+    val yearSelectable = year <= maxMonth.year
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -135,7 +137,7 @@ private fun YearMonthBlock(
                 for (col in 0 until 4) {
                     val month = row * 4 + col + 1
                     val ym = YearMonth.of(year, month)
-                    val selectable = !ym.isAfter(todayMonth)
+                    val selectable = !ym.isAfter(maxMonth)
                     val isCurrent = ym == current
                     Box(
                         modifier = Modifier

@@ -243,4 +243,69 @@ class MedModelsTest {
     fun matchAllergens_emptyHaystack() {
         assertTrue(matchAllergens(listOf("", "", "", ""), listOf("青霉素")).isEmpty())
     }
+
+    // ---- parseFlexibleDate（1.8.1） ----
+
+    @Test
+    fun parseDate_isoWithDashes() {
+        assertEquals(LocalDate.of(2026, 3, 1), parseFlexibleDate("2026-03-01"))
+    }
+
+    @Test
+    fun parseDate_slashAndDotSeparators_noPadding() {
+        assertEquals(LocalDate.of(2026, 3, 1), parseFlexibleDate("2026/3/1"))
+        assertEquals(LocalDate.of(2026, 3, 1), parseFlexibleDate("2026.3.1"))
+    }
+
+    @Test
+    fun parseDate_eightDigitCompact() {
+        assertEquals(LocalDate.of(2026, 3, 1), parseFlexibleDate("20260301"))
+    }
+
+    @Test
+    fun parseDate_chineseYearMonth_mapsToMonthEnd() {
+        assertEquals(LocalDate.of(2026, 3, 31), parseFlexibleDate("2026年3月"))
+    }
+
+    @Test
+    fun parseDate_yearMonthWithSeparator_mapsToMonthEnd() {
+        assertEquals(LocalDate.of(2026, 3, 31), parseFlexibleDate("2026-03"))
+        assertEquals(LocalDate.of(2026, 3, 31), parseFlexibleDate("2026.3"))
+    }
+
+    @Test
+    fun parseDate_sixDigitCompact_mapsToMonthEnd() {
+        assertEquals(LocalDate.of(2026, 3, 31), parseFlexibleDate("202603"))
+    }
+
+    @Test
+    fun parseDate_febLeapYear_monthEndIs29() {
+        assertEquals(LocalDate.of(2028, 2, 29), parseFlexibleDate("2028年2月"))
+        assertEquals(LocalDate.of(2027, 2, 28), parseFlexibleDate("2027年2月"))
+    }
+
+    @Test
+    fun parseDate_december_monthEndIs31() {
+        assertEquals(LocalDate.of(2026, 12, 31), parseFlexibleDate("202612"))
+    }
+
+    @Test
+    fun parseDate_whitespaceTolerated() {
+        assertEquals(LocalDate.of(2026, 3, 1), parseFlexibleDate(" 2026-03-01 "))
+    }
+
+    @Test
+    fun parseDate_invalid_returnsNull() {
+        // 13 月、2 月 30 日、乱写文本、空串
+        assertEquals(null, parseFlexibleDate("2026-13-01"))
+        assertEquals(null, parseFlexibleDate("2026-02-30"))
+        assertEquals(null, parseFlexibleDate("明年三月"))
+        assertEquals(null, parseFlexibleDate(""))
+    }
+
+    @Test
+    fun parseDate_monthOnlyInvalidMonth_returnsNull() {
+        assertEquals(null, parseFlexibleDate("2026年13月"))
+        assertEquals(null, parseFlexibleDate("202613"))
+    }
 }

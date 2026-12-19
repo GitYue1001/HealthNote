@@ -270,6 +270,7 @@ fun HealthDatePickerDialog(
         MonthPickerScreen(
             current = displayedMonth,
             todayMonth = YearMonth.from(today),
+            maxMonth = maxMonth,
             onBack = { showMonthPicker = false },
             onSelect = { ym ->
                 showMonthPicker = false
