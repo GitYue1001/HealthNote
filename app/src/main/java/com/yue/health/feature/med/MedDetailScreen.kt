@@ -12,6 +12,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.CalendarMonth
@@ -40,6 +43,12 @@ import com.yue.health.core.design.ChoiceChip
 import com.yue.health.core.design.HealthCard
 import com.yue.health.core.design.InkPillButton
 import com.yue.health.core.design.MedAmber
+import com.yue.health.core.design.bindField
+import com.yue.health.core.design.enterKeyAsFormAction
+import com.yue.health.core.design.formField
+import com.yue.health.core.design.formImeActions
+import com.yue.health.core.design.formImeOptions
+import com.yue.health.core.design.rememberFormFocus
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -241,16 +250,24 @@ fun MedDetailScreen(
             onDismissRequest = { loggingDose = false },
             title = { Text("记一次用药") },
             text = {
-                Column {
+                // 弹窗内创建：回车顺序 剂量(0) → 备注(1)
+                val form = rememberFormFocus()
+                val doseForm = form.bindField(0)
+                val noteForm = form.bindField(1)
+                Column(modifier = Modifier.imePadding().verticalScroll(rememberScrollState())) {
                     OutlinedTextField(
                         value = dose, onValueChange = { dose = it },
                         label = { Text("剂量（如 1 粒 / 10ml）") }, singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth().formField(doseForm),
+                        keyboardOptions = formImeOptions(doseForm),
+                        keyboardActions = formImeActions(doseForm)
                     )
                     OutlinedTextField(
                         value = note, onValueChange = { note = it },
                         label = { Text("备注（可选）") },
-                        modifier = Modifier.fillMaxWidth().padding(top = 6.dp)
+                        modifier = Modifier.fillMaxWidth().padding(top = 6.dp).formField(noteForm).enterKeyAsFormAction(noteForm),
+                        keyboardOptions = formImeOptions(noteForm),
+                        keyboardActions = formImeActions(noteForm)
                     )
                 }
             },
@@ -295,17 +312,29 @@ private fun BatchEditDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (initial == null) "添加批次" else "编辑批次") },
         text = {
-            Column {
+            // 弹窗内创建：回车顺序 数量(0) → 单位(1) → 有效期(2) → 购买日期(3) → 存放位置(4) → 备注(5)
+            val form = rememberFormFocus()
+            val quantityForm = form.bindField(0)
+            val unitForm = form.bindField(1)
+            val expiryForm = form.bindField(2)
+            val purchaseForm = form.bindField(3)
+            val storageForm = form.bindField(4)
+            val noteForm = form.bindField(5)
+            Column(modifier = Modifier.imePadding().verticalScroll(rememberScrollState())) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = quantity, onValueChange = { quantity = it },
                         label = { Text("数量") }, singleLine = true,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f).formField(quantityForm),
+                        keyboardOptions = formImeOptions(quantityForm),
+                        keyboardActions = formImeActions(quantityForm)
                     )
                     OutlinedTextField(
                         value = unit, onValueChange = { unit = it },
                         label = { Text("单位") }, singleLine = true,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f).formField(unitForm),
+                        keyboardOptions = formImeOptions(unitForm),
+                        keyboardActions = formImeActions(unitForm)
                     )
                 }
                 OutlinedTextField(
@@ -317,7 +346,9 @@ private fun BatchEditDialog(
                             Icon(Icons.Rounded.CalendarMonth, contentDescription = "选择有效期")
                         }
                     },
-                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp).formField(expiryForm),
+                    keyboardOptions = formImeOptions(expiryForm),
+                    keyboardActions = formImeActions(expiryForm)
                 )
                 OutlinedTextField(
                     value = purchaseText, onValueChange = { purchaseText = it; error = null },
@@ -327,7 +358,9 @@ private fun BatchEditDialog(
                             Icon(Icons.Rounded.CalendarMonth, contentDescription = "选择购买日期")
                         }
                     },
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().formField(purchaseForm),
+                    keyboardOptions = formImeOptions(purchaseForm),
+                    keyboardActions = formImeActions(purchaseForm)
                 )
                 Text(
                     text = "支持 2026-03-01 / 2026.3.1 / 20260301 / 2026年3月 等",
@@ -337,7 +370,9 @@ private fun BatchEditDialog(
                 OutlinedTextField(
                     value = storage, onValueChange = { storage = it },
                     label = { Text("存放位置（可选）") }, singleLine = true,
-                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp).formField(storageForm),
+                    keyboardOptions = formImeOptions(storageForm),
+                    keyboardActions = formImeActions(storageForm)
                 )
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -356,7 +391,9 @@ private fun BatchEditDialog(
                 OutlinedTextField(
                     value = note, onValueChange = { note = it },
                     label = { Text("备注（可选）") },
-                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
+                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp).formField(noteForm).enterKeyAsFormAction(noteForm),
+                    keyboardOptions = formImeOptions(noteForm),
+                    keyboardActions = formImeActions(noteForm)
                 )
                 if (error != null) {
                     Text(error!!, color = scheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp))

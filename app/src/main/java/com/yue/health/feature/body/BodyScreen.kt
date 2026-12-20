@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -30,6 +31,7 @@ import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -47,6 +49,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -65,6 +68,8 @@ import com.yue.health.core.db.BodyPreset
 import com.yue.health.core.design.BodyTeal
 import com.yue.health.core.design.HealthCard
 import com.yue.health.core.design.HealthTopBar
+import com.yue.health.core.design.MedAmber
+import com.yue.health.core.design.OpticsBlue
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import kotlin.math.roundToInt
@@ -184,6 +189,7 @@ fun BodyScreen(
     }
 
     val bmi = remember(state.fields, state.values) { bodyBmi(state.fields, state.values) }
+    val bmiLvl = remember(bmi) { bmi?.let(::bmiLevel) }
     val whr = remember(state.fields, state.values) { bodyWhr(state.fields, state.values) }
     val latest = remember(state.fields, state.values) { latestValuesByField(state.fields, state.values) }
     val miniField = remember(state.fields, state.values) {
@@ -237,8 +243,15 @@ fun BodyScreen(
                         OverviewBlock(
                             label = "BMI",
                             value = bmi?.let(::formatBmi) ?: "--",
-                            hint = if (bmi != null) "体重 ÷ 身高²" else "需记录身高和体重",
-                            modifier = Modifier.weight(1f)
+                            hint = if (bmi != null) "正常范围 $BMI_NORMAL_RANGE" else "需记录身高和体重",
+                            modifier = Modifier.weight(1f),
+                            badge = bmiLvl?.let { lvl ->
+                                lvl.label to when (lvl) {
+                                    BmiLevel.LOW -> OpticsBlue
+                                    BmiLevel.NORMAL -> BodyTeal
+                                    BmiLevel.HIGH -> MedAmber
+                                }
+                            }
                         )
                         Spacer(Modifier.size(12.dp))
                         OverviewBlock(
@@ -535,15 +548,32 @@ private fun OverviewBlock(
     label: String,
     value: String,
     hint: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    badge: Pair<String, Color>? = null
 ) {
     val scheme = MaterialTheme.colorScheme
     Column(modifier = modifier) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodySmall,
-            color = scheme.onSurfaceVariant
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodySmall,
+                color = scheme.onSurfaceVariant
+            )
+            if (badge != null) {
+                Spacer(Modifier.size(6.dp))
+                Surface(
+                    shape = CircleShape,
+                    color = badge.second.copy(alpha = 0.16f)
+                ) {
+                    Text(
+                        text = badge.first,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = badge.second,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                    )
+                }
+            }
+        }
         Spacer(Modifier.height(2.dp))
         Text(text = value, style = MaterialTheme.typography.headlineMedium)
         Spacer(Modifier.height(2.dp))

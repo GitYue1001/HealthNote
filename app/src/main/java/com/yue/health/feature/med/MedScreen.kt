@@ -16,6 +16,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.DeleteOutline
@@ -47,6 +50,12 @@ import com.yue.health.core.design.HealthCard
 import com.yue.health.core.design.HealthTopBar
 import com.yue.health.core.design.InkPillButton
 import com.yue.health.core.design.MedAmber
+import com.yue.health.core.design.bindField
+import com.yue.health.core.design.enterKeyAsFormAction
+import com.yue.health.core.design.formField
+import com.yue.health.core.design.formImeActions
+import com.yue.health.core.design.formImeOptions
+import com.yue.health.core.design.rememberFormFocus
 
 /**
  * 药品 Tab（1.8.0）：顶部「药箱 / 过敏」分段；
@@ -352,7 +361,13 @@ private fun AllergyEditDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (initial == null) "添加过敏记录" else "编辑过敏记录") },
         text = {
-            Column {
+            // 弹窗内创建：回车顺序 过敏原(0) → 反应(1) → 确认时间(2) → 备注(3)
+            val form = rememberFormFocus()
+            val allergenForm = form.bindField(0)
+            val reactionForm = form.bindField(1)
+            val dateForm = form.bindField(2)
+            val noteForm = form.bindField(3)
+            Column(modifier = Modifier.imePadding().verticalScroll(rememberScrollState())) {
                 Text("类型", style = MaterialTheme.typography.labelLarge, color = scheme.onSurfaceVariant)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(vertical = 6.dp)) {
                     AllergyType.entries.forEach { t ->
@@ -369,22 +384,30 @@ private fun AllergyEditDialog(
                     value = allergen, onValueChange = { allergen = it },
                     label = { Text("过敏原（必填）") }, singleLine = true,
                     isError = error != null,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().formField(allergenForm),
+                    keyboardOptions = formImeOptions(allergenForm),
+                    keyboardActions = formImeActions(allergenForm)
                 )
                 OutlinedTextField(
                     value = reaction, onValueChange = { reaction = it },
                     label = { Text("反应（如皮疹 / 腹泻）") }, singleLine = true,
-                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp)
+                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp).formField(reactionForm),
+                    keyboardOptions = formImeOptions(reactionForm),
+                    keyboardActions = formImeActions(reactionForm)
                 )
                 OutlinedTextField(
                     value = dateText, onValueChange = { dateText = it },
                     label = { Text("确认时间（可选，yyyy-MM-dd）") }, singleLine = true,
-                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp)
+                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp).formField(dateForm),
+                    keyboardOptions = formImeOptions(dateForm),
+                    keyboardActions = formImeActions(dateForm)
                 )
                 OutlinedTextField(
                     value = note, onValueChange = { note = it },
                     label = { Text("备注（可选）") },
-                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp)
+                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp).formField(noteForm).enterKeyAsFormAction(noteForm),
+                    keyboardOptions = formImeOptions(noteForm),
+                    keyboardActions = formImeActions(noteForm)
                 )
                 if (error != null) {
                     Text(error!!, color = scheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp))

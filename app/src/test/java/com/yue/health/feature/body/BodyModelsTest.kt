@@ -251,4 +251,25 @@ class BodyModelsTest {
         assertEquals("请填写体重；如需删除请到趋势页删除", bodySheetBlankError(fields, weight.id))
         assertEquals("至少填写一项数值；如需删除请到趋势页删除对应字段", bodySheetBlankError(fields, null))
     }
+
+    @Test
+    fun bmi_level_follows_china_adult_standard_on_displayed_value() {
+        // 边界：18.4 偏低、18.5 正常、23.9 正常、24.0 偏高
+        assertEquals(BmiLevel.LOW, bmiLevel(18.4))
+        assertEquals(BmiLevel.NORMAL, bmiLevel(18.5))
+        assertEquals(BmiLevel.NORMAL, bmiLevel(23.9))
+        assertEquals(BmiLevel.HIGH, bmiLevel(24.0))
+        // 与界面一致，按显示到 1 位小数后的值判定
+        assertEquals("18.5", formatBmi(18.46))
+        assertEquals(BmiLevel.NORMAL, bmiLevel(18.46))
+        assertEquals("23.9", formatBmi(23.94))
+        assertEquals(BmiLevel.NORMAL, bmiLevel(23.94))
+        assertEquals("24.0", formatBmi(23.96))
+        assertEquals(BmiLevel.HIGH, bmiLevel(23.96))
+        // 正常范围文案
+        assertEquals("18.5–23.9", BMI_NORMAL_RANGE)
+        assertEquals("偏低", BmiLevel.LOW.label)
+        assertEquals("正常", BmiLevel.NORMAL.label)
+        assertEquals("偏高", BmiLevel.HIGH.label)
+    }
 }

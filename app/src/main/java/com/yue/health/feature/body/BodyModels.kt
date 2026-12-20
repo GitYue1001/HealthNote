@@ -120,6 +120,29 @@ fun bodyWhr(fields: List<BodyField>, values: List<BodyValue>): Double? {
 
 fun formatBmi(bmi: Double): String = String.format(Locale.US, "%.1f", bmi)
 
+/** 中国成人 BMI 正常范围（WS/T 428-2013），界面显示用。 */
+const val BMI_NORMAL_RANGE = "18.5–23.9"
+
+/** BMI 状态（中国成人标准，按显示到 1 位小数后的值判定）。 */
+enum class BmiLevel(val label: String) {
+    LOW("偏低"),
+    NORMAL("正常"),
+    HIGH("偏高")
+}
+
+/**
+ * 按中国成人标准判定 BMI 状态：与界面显示保持一致，先四舍五入到 1 位小数再比较——
+ * < 18.5 偏低、18.5–23.9 正常、≥ 24.0 偏高。
+ */
+fun bmiLevel(bmi: Double): BmiLevel {
+    val shown = roundTo(bmi, 1)
+    return when {
+        shown < 18.5 -> BmiLevel.LOW
+        shown < 24.0 -> BmiLevel.NORMAL
+        else -> BmiLevel.HIGH
+    }
+}
+
 fun formatWhr(whr: Double): String = String.format(Locale.US, "%.2f", whr)
 
 /** 较上次变化文案：持平 / ▲ 0.5 / ▼ 0.5（符号颜色用中性色，不区分红绿）。 */

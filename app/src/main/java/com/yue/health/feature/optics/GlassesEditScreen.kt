@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -38,6 +39,8 @@ import com.yue.health.core.design.HealthCard
 import com.yue.health.core.design.HealthDatePickerDialog
 import com.yue.health.core.design.InkPillButton
 import com.yue.health.core.design.SelectableRow
+import com.yue.health.core.design.bindField
+import com.yue.health.core.design.rememberFormFocus
 import java.time.LocalDate
 import kotlin.math.abs
 
@@ -58,6 +61,16 @@ fun GlassesEditScreen(
     val state by vm.uiState.collectAsStateWithLifecycle()
     val scheme = MaterialTheme.colorScheme
     val isNew = glassesId == 0L
+    // 回车「下一项」顺序：左眼(0-2) → 右眼(3-5) → 双眼瞳距(6) → 左右单眼瞳距(7-8)
+    // → 其他折射率(9，仅选「其他」时) → 重量/材质/品牌/备注(10-13)
+    val form = rememberFormFocus()
+    val pdForm = form.bindField(6)
+    val leftPdForm = form.bindField(7)
+    val rightPdForm = form.bindField(8)
+    val weightForm = form.bindField(10)
+    val frameMaterialForm = form.bindField(11)
+    val frameNoteForm = form.bindField(12)
+    val noteForm = form.bindField(13)
 
     var initialized by remember(glassesId, examId) { mutableStateOf(glassesId == 0L && examId == 0L) }
     var purchaseDate by remember { mutableStateOf<LocalDate?>(LocalDate.now()) }
@@ -153,6 +166,7 @@ fun GlassesEditScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .imePadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp)
                 .padding(bottom = 24.dp)
@@ -215,7 +229,9 @@ fun GlassesEditScreen(
                 onChange = {
                     left = it
                     clearErrors(OpticsField.LEFT_SPH, OpticsField.LEFT_CYL, OpticsField.LEFT_AXIS)
-                }
+                },
+                form = form,
+                orderBase = 0
             )
             Spacer(Modifier.height(12.dp))
             EyeRxCard(
@@ -228,7 +244,9 @@ fun GlassesEditScreen(
                 onChange = {
                     right = it
                     clearErrors(OpticsField.RIGHT_SPH, OpticsField.RIGHT_CYL, OpticsField.RIGHT_AXIS)
-                }
+                },
+                form = form,
+                orderBase = 3
             )
 
             Spacer(Modifier.height(12.dp))
@@ -250,7 +268,8 @@ fun GlassesEditScreen(
                     onStep = { d ->
                         pd = stepPd(pd, d)
                         clearErrors(OpticsField.PD)
-                    }
+                    },
+                    formField = pdForm
                 )
                 Spacer(Modifier.height(4.dp))
                 Row(
@@ -270,7 +289,8 @@ fun GlassesEditScreen(
                         unit = "mm",
                         placeholder = "20–45",
                         error = errors[OpticsField.LEFT_PD],
-                        keyboardType = KeyboardType.Decimal
+                        keyboardType = KeyboardType.Decimal,
+                        formField = leftPdForm
                     )
                     PlainField(
                         label = "右眼单眼瞳距（可选）",
@@ -285,7 +305,8 @@ fun GlassesEditScreen(
                         unit = "mm",
                         placeholder = "20–45",
                         error = errors[OpticsField.RIGHT_PD],
-                        keyboardType = KeyboardType.Decimal
+                        keyboardType = KeyboardType.Decimal,
+                        formField = rightPdForm
                     )
                 }
             }
@@ -312,7 +333,8 @@ fun GlassesEditScreen(
                     onOtherTextChange = {
                         indexOtherText = it
                         clearErrors(OpticsField.REFRACTIVE_INDEX)
-                    }
+                    },
+                    formField = if (indexOther) form.bindField(9) else null
                 )
                 Spacer(Modifier.height(10.dp))
                 PlainField(
@@ -328,7 +350,8 @@ fun GlassesEditScreen(
                     placeholder = "如 18.50",
                     error = errors[OpticsField.WEIGHT],
                     keyboardType = KeyboardType.Decimal,
-                    supporting = "0 ~ 100 g，最多 2 位小数"
+                    supporting = "0 ~ 100 g，最多 2 位小数",
+                    formField = weightForm
                 )
                 Spacer(Modifier.height(8.dp))
                 PlainField(
@@ -337,7 +360,8 @@ fun GlassesEditScreen(
                     onChange = { frameMaterial = it; clearErrors(OpticsField.FRAME_MATERIAL) },
                     placeholder = "如 钛 / TR90 / 板材",
                     error = errors[OpticsField.FRAME_MATERIAL],
-                    maxLength = 40
+                    maxLength = 40,
+                    formField = frameMaterialForm
                 )
                 Spacer(Modifier.height(8.dp))
                 PlainField(
@@ -346,7 +370,8 @@ fun GlassesEditScreen(
                     onChange = { frameNote = it; clearErrors(OpticsField.FRAME_NOTE) },
                     placeholder = "如 品牌 + 型号",
                     error = errors[OpticsField.FRAME_NOTE],
-                    maxLength = 60
+                    maxLength = 60,
+                    formField = frameNoteForm
                 )
                 Spacer(Modifier.height(8.dp))
                 PlainField(
@@ -357,7 +382,8 @@ fun GlassesEditScreen(
                     error = errors[OpticsField.NOTE],
                     singleLine = false,
                     maxLines = 3,
-                    maxLength = 200
+                    maxLength = 200,
+                    formField = noteForm
                 )
             }
 

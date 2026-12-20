@@ -35,10 +35,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import java.time.LocalTime
 
@@ -229,21 +231,33 @@ fun PlainField(
     maxLines: Int = if (singleLine) 1 else 4,
     supporting: String? = null,
     enabled: Boolean = true,
-    maxLength: Int = 200
+    maxLength: Int = 200,
+    formField: FormFieldSpec? = null
 ) {
     val scheme = MaterialTheme.colorScheme
     Column(modifier = modifier) {
         OutlinedTextField(
             value = value,
             onValueChange = { if (it.length <= maxLength) onChange(it) },
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .formField(formField)
+                .enterKeyAsFormAction(if (singleLine) null else formField),
             enabled = enabled,
             singleLine = singleLine,
             isError = error != null,
             label = { Text(label, style = MaterialTheme.typography.bodySmall) },
             placeholder = placeholder?.let { { Text(it, style = MaterialTheme.typography.bodyMedium) } },
             suffix = unit?.let { { Text(it, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant) } },
-            keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+            keyboardOptions = KeyboardOptions(
+                keyboardType = keyboardType,
+                imeAction = formField?.imeAction ?: ImeAction.Default
+            ),
+            keyboardActions = if (formField != null) {
+                KeyboardActions(onNext = { formField.onImeAction() })
+            } else {
+                KeyboardActions.Default
+            },
             shape = RoundedCornerShape(12.dp),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = scheme.onSurface,

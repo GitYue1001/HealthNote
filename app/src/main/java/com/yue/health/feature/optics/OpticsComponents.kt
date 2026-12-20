@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -33,14 +34,19 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.yue.health.core.design.ChoiceChip
+import com.yue.health.core.design.FormFieldSpec
+import com.yue.health.core.design.FormFocusController
 import com.yue.health.core.design.PlainField
 import com.yue.health.core.design.HealthCard
 import com.yue.health.core.design.OpticsBlue
+import com.yue.health.core.design.bindField
+import com.yue.health.core.design.formField
 
 /** 眼镜模块统一顶栏：返回（可选）+ 标题 + 右侧操作。 */
 @Composable
@@ -85,7 +91,8 @@ fun StepField(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     placeholder: String = "",
-    keyboardType: KeyboardType = KeyboardType.Decimal
+    keyboardType: KeyboardType = KeyboardType.Decimal,
+    formField: FormFieldSpec? = null
 ) {
     val scheme = MaterialTheme.colorScheme
     Column(modifier = modifier.fillMaxWidth().padding(vertical = 4.dp)) {
@@ -111,7 +118,7 @@ fun StepField(
             OutlinedTextField(
                 value = text,
                 onValueChange = onTextChange,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).formField(formField),
                 enabled = enabled,
                 singleLine = true,
                 isError = error != null,
@@ -132,7 +139,15 @@ fun StepField(
                         color = scheme.onSurfaceVariant
                     )
                 },
-                keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = keyboardType,
+                    imeAction = formField?.imeAction ?: ImeAction.Default
+                ),
+                keyboardActions = if (formField != null) {
+                    KeyboardActions(onNext = { formField.onImeAction() })
+                } else {
+                    KeyboardActions.Default
+                },
                 shape = RoundedCornerShape(12.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = scheme.onSurface,
@@ -177,7 +192,9 @@ fun EyeRxCard(
     axisField: OpticsField,
     errors: Map<OpticsField, String>,
     onChange: (EyeInput) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    form: FormFocusController? = null,
+    orderBase: Int = 0
 ) {
     val scheme = MaterialTheme.colorScheme
 
@@ -189,6 +206,11 @@ fun EyeRxCard(
 
     val cylValue = input.cyl.trim().replace('，', '.').replace(',', '.').toDoubleOrNull()
     val axisEnabled = cylValue != null && cylValue != 0.0
+
+    // 回车顺序：球镜 → 柱镜 → 轴位（轴位禁用时不参与跳转）
+    val sphForm = if (form != null) form.bindField(orderBase) else null
+    val cylForm = if (form != null) form.bindField(orderBase + 1) else null
+    val axisForm = if (form != null) form.bindField(orderBase + 2, enabled = axisEnabled) else null
 
     HealthCard(modifier = modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -212,7 +234,8 @@ fun EyeRxCard(
             error = errors[sphField],
             placeholder = "1.25",
             onTextChange = { t -> if (acceptSphText(t)) update(input.copy(sph = t)) },
-            onStep = { d -> update(input.copy(sph = stepSph(input.sph, d))) }
+            onStep = { d -> update(input.copy(sph = stepSph(input.sph, d))) },
+            formField = sphForm
         )
         StepField(
             label = "柱镜",
@@ -221,7 +244,8 @@ fun EyeRxCard(
             error = errors[cylField],
             placeholder = "0.50",
             onTextChange = { t -> if (acceptCylText(t)) update(input.copy(cyl = t)) },
-            onStep = { d -> update(input.copy(cyl = stepCyl(input.cyl, d))) }
+            onStep = { d -> update(input.copy(cyl = stepCyl(input.cyl, d))) },
+            formField = cylForm
         )
         StepField(
             label = "轴位",
@@ -232,7 +256,8 @@ fun EyeRxCard(
             placeholder = if (axisEnabled) "1–180" else "无散光",
             keyboardType = KeyboardType.Number,
             onTextChange = { t -> if (acceptAxisText(t)) update(input.copy(axis = t)) },
-            onStep = { d -> update(input.copy(axis = stepAxis(input.axis, d))) }
+            onStep = { d -> update(input.copy(axis = stepAxis(input.axis, d))) },
+            formField = axisForm
         )
         Spacer(Modifier.height(2.dp))
         Text(
@@ -334,7 +359,8 @@ fun RefractiveIndexPicker(
     onSelectPreset: (Double?) -> Unit,
     onSelectOther: () -> Unit,
     onOtherTextChange: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    formField: FormFieldSpec? = null
 ) {
     val scheme = MaterialTheme.colorScheme
     Column(modifier = modifier.fillMaxWidth()) {
@@ -374,7 +400,8 @@ fun RefractiveIndexPicker(
                 placeholder = "1.40–1.90",
                 error = error,
                 keyboardType = KeyboardType.Decimal,
-                supporting = "范围 1.40 ~ 1.90，步进 0.01"
+                supporting = "范围 1.40 ~ 1.90，步进 0.01",
+                formField = formField
             )
         }
     }

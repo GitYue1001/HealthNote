@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -39,6 +40,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yue.health.core.data.SettingsStore
 import com.yue.health.core.design.HealthCard
 import com.yue.health.core.design.PlainField
+import com.yue.health.core.design.bindField
+import com.yue.health.core.design.rememberFormFocus
 import com.yue.health.feature.lock.AppLock
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -81,6 +84,13 @@ fun DataSyncScreen(onBack: () -> Unit) {
     var pendingZip by remember { mutableStateOf<Uri?>(null) }
     var confirmDownload by remember { mutableStateOf(false) }
     var conflictMessage by remember { mutableStateOf<String?>(null) }
+
+    // 回车顺序：服务器地址 → 用户名 → 密码 → 远程目录
+    val form = rememberFormFocus()
+    val urlForm = form.bindField(0)
+    val userForm = form.bindField(1)
+    val passwordForm = form.bindField(2)
+    val dirForm = form.bindField(3)
 
     LaunchedEffect(Unit) {
         url = store.getWebDavUrl()
@@ -148,7 +158,7 @@ fun DataSyncScreen(onBack: () -> Unit) {
     }
 
     Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+        modifier = Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState())
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(top = 8.dp, end = 16.dp),
@@ -235,10 +245,17 @@ fun DataSyncScreen(onBack: () -> Unit) {
                     onChange = { url = it },
                     placeholder = "https://nas.example.com/dav/",
                     keyboardType = KeyboardType.Uri,
-                    maxLength = 300
+                    maxLength = 300,
+                    formField = urlForm
                 )
                 Spacer(Modifier.height(4.dp))
-                PlainField(label = "用户名（可留空）", value = user, onChange = { user = it }, maxLength = 100)
+                PlainField(
+                    label = "用户名（可留空）",
+                    value = user,
+                    onChange = { user = it },
+                    maxLength = 100,
+                    formField = userForm
+                )
                 Spacer(Modifier.height(4.dp))
                 PlainField(
                     label = "密码（可留空）",
@@ -247,7 +264,8 @@ fun DataSyncScreen(onBack: () -> Unit) {
                     placeholder = if (passwordSaved) "已加密保存，留空保持不变" else "输入 WebDAV 密码",
                     supporting = if (passwordSaved) "已用本机 Keystore 加密保存；输入新密码并保存可替换" else null,
                     keyboardType = KeyboardType.Password,
-                    maxLength = 200
+                    maxLength = 200,
+                    formField = passwordForm
                 )
                 Spacer(Modifier.height(4.dp))
                 PlainField(
@@ -256,7 +274,8 @@ fun DataSyncScreen(onBack: () -> Unit) {
                     onChange = { dir = it },
                     placeholder = SettingsStore.DEFAULT_WEBDAV_DIR,
                     supporting = "会保存在 <服务器地址>/<远程目录>/${WebDavPaths.FILE_NAME}",
-                    maxLength = 100
+                    maxLength = 100,
+                    formField = dirForm
                 )
                 Spacer(Modifier.height(4.dp))
                 Row(

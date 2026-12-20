@@ -18,6 +18,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
@@ -46,6 +49,8 @@ import com.yue.health.core.design.HealthTopBar
 import com.yue.health.core.design.InkPillButton
 import com.yue.health.feature.lock.AppLock
 import com.yue.health.core.design.PlainField
+import com.yue.health.core.design.bindField
+import com.yue.health.core.design.rememberFormFocus
 import java.time.LocalDate
 
 /**
@@ -252,7 +257,12 @@ private fun ReportMetaDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
-            Column {
+            // 弹窗内创建：回车顺序 体检日期(0) → 体检机构(1) → 备注(2)
+            val form = rememberFormFocus()
+            val dateForm = form.bindField(0)
+            val orgForm = form.bindField(1)
+            val noteForm = form.bindField(2)
+            Column(modifier = Modifier.imePadding().verticalScroll(rememberScrollState())) {
                 Text(
                     text = intro,
                     style = MaterialTheme.typography.bodySmall,
@@ -264,11 +274,24 @@ private fun ReportMetaDialog(
                     value = dateText,
                     onChange = { dateText = it },
                     error = dateError,
-                    placeholder = "yyyy-MM-dd"
+                    placeholder = "yyyy-MM-dd",
+                    formField = dateForm
                 )
                 TextButton(onClick = { showDatePicker = true }) { Text("选择日期…") }
-                PlainField(label = "体检机构（可选）", value = org, onChange = { org = it }, maxLength = 60)
-                PlainField(label = "备注（可选）", value = note, onChange = { note = it }, maxLength = 200)
+                PlainField(
+                    label = "体检机构（可选）",
+                    value = org,
+                    onChange = { org = it },
+                    maxLength = 60,
+                    formField = orgForm
+                )
+                PlainField(
+                    label = "备注（可选）",
+                    value = note,
+                    onChange = { note = it },
+                    maxLength = 200,
+                    formField = noteForm
+                )
             }
         },
         confirmButton = {

@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -29,6 +30,8 @@ import com.yue.health.core.design.HealthCard
 import com.yue.health.core.design.HealthDatePickerDialog
 import com.yue.health.core.design.InkPillButton
 import com.yue.health.core.design.SelectableRow
+import com.yue.health.core.design.bindField
+import com.yue.health.core.design.rememberFormFocus
 import java.time.LocalDate
 
 /**
@@ -46,6 +49,14 @@ fun ExamEditScreen(
     val state by vm.uiState.collectAsStateWithLifecycle()
     val scheme = MaterialTheme.colorScheme
     val isNew = examId == 0L
+    // 回车「下一项」顺序：左眼球镜/柱镜/轴位(0-2) → 右眼(3-5) → 双眼瞳距(6) → 左右单眼瞳距(7-8) → 机构/验光师/备注(9-11)
+    val form = rememberFormFocus()
+    val pdForm = form.bindField(6)
+    val leftPdForm = form.bindField(7)
+    val rightPdForm = form.bindField(8)
+    val orgForm = form.bindField(9)
+    val optometristForm = form.bindField(10)
+    val noteForm = form.bindField(11)
 
     var initialized by remember(examId) { mutableStateOf(isNew) }
     var date by remember(examId) { mutableStateOf(LocalDate.now()) }
@@ -95,6 +106,7 @@ fun ExamEditScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .imePadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp)
                 .padding(bottom = 24.dp)
@@ -124,7 +136,9 @@ fun ExamEditScreen(
                 onChange = {
                     left = it
                     clearErrors(OpticsField.LEFT_SPH, OpticsField.LEFT_CYL, OpticsField.LEFT_AXIS)
-                }
+                },
+                form = form,
+                orderBase = 0
             )
             Spacer(Modifier.height(12.dp))
             EyeRxCard(
@@ -137,7 +151,9 @@ fun ExamEditScreen(
                 onChange = {
                     right = it
                     clearErrors(OpticsField.RIGHT_SPH, OpticsField.RIGHT_CYL, OpticsField.RIGHT_AXIS)
-                }
+                },
+                form = form,
+                orderBase = 3
             )
 
             Spacer(Modifier.height(12.dp))
@@ -159,7 +175,8 @@ fun ExamEditScreen(
                     onStep = { d ->
                         pd = stepPd(pd, d)
                         clearErrors(OpticsField.PD)
-                    }
+                    },
+                    formField = pdForm
                 )
                 Spacer(Modifier.height(4.dp))
                 androidx.compose.foundation.layout.Row(
@@ -179,7 +196,8 @@ fun ExamEditScreen(
                         unit = "mm",
                         placeholder = "20–45",
                         error = errors[OpticsField.LEFT_PD],
-                        keyboardType = KeyboardType.Decimal
+                        keyboardType = KeyboardType.Decimal,
+                        formField = leftPdForm
                     )
                     PlainField(
                         label = "右眼单眼瞳距（可选）",
@@ -194,7 +212,8 @@ fun ExamEditScreen(
                         unit = "mm",
                         placeholder = "20–45",
                         error = errors[OpticsField.RIGHT_PD],
-                        keyboardType = KeyboardType.Decimal
+                        keyboardType = KeyboardType.Decimal,
+                        formField = rightPdForm
                     )
                 }
             }
@@ -209,7 +228,8 @@ fun ExamEditScreen(
                     onChange = { org = it; clearErrors(OpticsField.ORG) },
                     placeholder = "如 医院眼科 / 眼镜店",
                     error = errors[OpticsField.ORG],
-                    maxLength = 60
+                    maxLength = 60,
+                    formField = orgForm
                 )
                 Spacer(Modifier.height(8.dp))
                 PlainField(
@@ -218,7 +238,8 @@ fun ExamEditScreen(
                     onChange = { optometrist = it; clearErrors(OpticsField.OPTOMETRIST) },
                     placeholder = "姓名",
                     error = errors[OpticsField.OPTOMETRIST],
-                    maxLength = 30
+                    maxLength = 30,
+                    formField = optometristForm
                 )
                 Spacer(Modifier.height(8.dp))
                 PlainField(
@@ -229,7 +250,8 @@ fun ExamEditScreen(
                     error = errors[OpticsField.NOTE],
                     singleLine = false,
                     maxLines = 3,
-                    maxLength = 200
+                    maxLength = 200,
+                    formField = noteForm
                 )
             }
 

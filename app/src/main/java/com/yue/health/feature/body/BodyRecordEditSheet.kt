@@ -7,8 +7,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -21,17 +23,26 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.yue.health.core.design.FormFieldSpec
 import com.yue.health.core.design.HealthDatePickerDialog
 import com.yue.health.core.design.InkPillButton
 import com.yue.health.core.design.SelectableRow
+import com.yue.health.core.design.bindField
+import com.yue.health.core.design.enterKeyAsFormAction
+import com.yue.health.core.design.formField
+import com.yue.health.core.design.formImeActions
+import com.yue.health.core.design.formImeOptions
+import com.yue.health.core.design.rememberFormFocus
 import java.time.LocalDate
 
 private fun inputPattern(decimals: Int): Regex =
@@ -74,9 +85,13 @@ fun BodyRecordEditSheet(
         sheetState = sheetState,
         containerColor = scheme.surface
     ) {
+        // 在弹层窗口内创建，回车顺序：可见字段 0..n-1 → 备注(1000)
+        val form = rememberFormFocus()
+        val noteForm = form.bindField(1000)
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .imePadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp)
                 .padding(bottom = 28.dp)
@@ -106,27 +121,31 @@ fun BodyRecordEditSheet(
             }
             Spacer(Modifier.height(10.dp))
 
-            activeFields.forEach { field ->
+            activeFields.forEachIndexed { index, field ->
                 val placeholder = when {
                     hasExisting && fieldErrors[field.id] == null -> "未填写"
                     latestByField[field.id] != null -> "上次：${field.format(latestByField[field.id]!!)}"
                     else -> "未填写"
                 }
-                FieldInputRow(
-                    field = field,
-                    text = texts[field.id].orEmpty(),
-                    placeholder = placeholder,
-                    error = fieldErrors[field.id],
-                    onChange = { newText ->
-                        if (newText.length <= 8 && inputPattern(field.decimals).matches(newText)) {
-                            texts = texts + (field.id to newText)
-                            if (fieldErrors.containsKey(field.id)) {
-                                fieldErrors = fieldErrors - field.id
+                key(field.id) {
+                    val fieldForm = form.bindField(index)
+                    FieldInputRow(
+                        field = field,
+                        text = texts[field.id].orEmpty(),
+                        placeholder = placeholder,
+                        error = fieldErrors[field.id],
+                        formField = fieldForm,
+                        onChange = { newText ->
+                            if (newText.length <= 8 && inputPattern(field.decimals).matches(newText)) {
+                                texts = texts + (field.id to newText)
+                                if (fieldErrors.containsKey(field.id)) {
+                                    fieldErrors = fieldErrors - field.id
+                                }
+                                generalError = null
                             }
-                            generalError = null
                         }
-                    }
-                )
+                    )
+                }
             }
 
             Spacer(Modifier.height(6.dp))
@@ -139,11 +158,13 @@ fun BodyRecordEditSheet(
             OutlinedTextField(
                 value = note,
                 onValueChange = { if (it.length <= 200) note = it },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().formField(noteForm).enterKeyAsFormAction(noteForm),
                 placeholder = { Text("最多 200 字") },
                 shape = RoundedCornerShape(12.dp),
                 minLines = 2,
                 maxLines = 3,
+                keyboardOptions = formImeOptions(noteForm),
+                keyboardActions = formImeActions(noteForm),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = scheme.onSurface,
                     unfocusedBorderColor = scheme.outline
@@ -211,6 +232,7 @@ private fun FieldInputRow(
     text: String,
     placeholder: String,
     error: String?,
+    formField: FormFieldSpec?,
     onChange: (String) -> Unit
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -233,7 +255,7 @@ private fun FieldInputRow(
             OutlinedTextField(
                 value = text,
                 onValueChange = onChange,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().formField(formField),
                 singleLine = true,
                 isError = error != null,
                 placeholder = {
@@ -249,7 +271,15 @@ private fun FieldInputRow(
                         color = scheme.onSurfaceVariant
                     )
                 },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Decimal,
+                    imeAction = formField?.imeAction ?: ImeAction.Default
+                ),
+                keyboardActions = if (formField != null) {
+                    KeyboardActions(onNext = { formField.onImeAction() })
+                } else {
+                    KeyboardActions.Default
+                },
                 shape = RoundedCornerShape(12.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = scheme.onSurface,

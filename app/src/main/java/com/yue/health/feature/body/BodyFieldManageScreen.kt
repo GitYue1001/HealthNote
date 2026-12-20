@@ -14,6 +14,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.DeleteOutline
@@ -39,6 +40,11 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.yue.health.core.design.ChoiceChip
 import com.yue.health.core.design.HealthCard
 import com.yue.health.core.design.InkPillButton
+import com.yue.health.core.design.bindField
+import com.yue.health.core.design.formField
+import com.yue.health.core.design.formImeActions
+import com.yue.health.core.design.formImeOptions
+import com.yue.health.core.design.rememberFormFocus
 
 /**
  * 字段管理页（方案 §3.2）：
@@ -71,6 +77,7 @@ fun BodyFieldManageScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .imePadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp)
                 .padding(bottom = 24.dp),
@@ -195,7 +202,11 @@ private fun AddFieldDialog(
         onDismissRequest = onDismiss,
         title = { Text("新增字段") },
         text = {
-            Column {
+            // 弹窗内创建：回车顺序 字段名称(0) → 单位(1)
+            val form = rememberFormFocus()
+            val nameForm = form.bindField(0)
+            val unitForm = form.bindField(1)
+            Column(modifier = Modifier.imePadding().verticalScroll(rememberScrollState())) {
                 Text(
                     text = "名称和单位会显示在记录表单、指标卡和趋势图里。",
                     style = MaterialTheme.typography.bodySmall,
@@ -210,10 +221,12 @@ private fun AddFieldDialog(
                             error = null
                         }
                     },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().formField(nameForm),
                     singleLine = true,
                     label = { Text("字段名称") },
                     placeholder = { Text("如 臂围") },
+                    keyboardOptions = formImeOptions(nameForm),
+                    keyboardActions = formImeActions(nameForm),
                     shape = RoundedCornerShape(12.dp),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = scheme.onSurface,
@@ -229,10 +242,12 @@ private fun AddFieldDialog(
                             error = null
                         }
                     },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().formField(unitForm),
                     singleLine = true,
                     label = { Text("单位") },
                     placeholder = { Text("如 cm、kg、%") },
+                    keyboardOptions = formImeOptions(unitForm),
+                    keyboardActions = formImeActions(unitForm),
                     shape = RoundedCornerShape(12.dp),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = scheme.onSurface,
