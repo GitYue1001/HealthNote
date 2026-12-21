@@ -210,6 +210,13 @@ fun BodyTrendScreen(
                     }
                 }
             }
+            item {
+                InkPillButton(
+                    text = "＋ 记录一次",
+                    onClick = { sheetDate = today; sheetOpen = true },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
             if (history.isNotEmpty()) {
                 item {
                     Text(
@@ -256,13 +263,6 @@ fun BodyTrendScreen(
                         }
                     }
                 }
-            }
-            item {
-                InkPillButton(
-                    text = "＋ 记录一次",
-                    onClick = { sheetDate = today; sheetOpen = true },
-                    modifier = Modifier.fillMaxWidth()
-                )
             }
         }
     }

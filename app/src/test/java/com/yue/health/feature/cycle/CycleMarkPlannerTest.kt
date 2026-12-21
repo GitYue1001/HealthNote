@@ -120,13 +120,59 @@ class CycleMarkPlannerTest {
     }
 
     @Test
-    fun afterLatest_gapUnder15_blocked() {
+    fun afterLatest_gapUnder15_extendsEndDate() {
         val records = listOf(rec(1, "2026-12-01", "2026-12-05"))
         val decision = CycleMarkPlanner.decide(records, d("2026-12-15"), today, 5)
-        assertTrue(decision is MarkDecision.Blocked)
-        decision as MarkDecision.Blocked
-        assertEquals("标记开始", decision.actionLabel)
-        assertEquals("与上一次经期开始日（12-01）间隔不足 15 天", decision.reason)
+        assertTrue(decision is MarkDecision.End)
+        decision as MarkDecision.End
+        assertEquals(1L, decision.recordId)
+        assertEquals(d("2026-12-15"), decision.newEnd)
+        assertEquals("将把 12-01 的经期结束日改为 12-15", decision.hint)
+    }
+
+    @Test
+    fun endedRecord_selectedAfterAutoEnd_extendsEndDate() {
+        // 补录 12-01 起、自动结束日 12-05；实际更长，选 12-12 应延长结束日
+        val records = listOf(rec(1, "2026-12-01", "2026-12-05"))
+        val decision = CycleMarkPlanner.decide(records, d("2026-12-12"), today, 5)
+        assertTrue(decision is MarkDecision.End)
+        decision as MarkDecision.End
+        assertEquals(1L, decision.recordId)
+        assertEquals(d("2026-12-12"), decision.newEnd)
+        assertTrue(decision.hint!!.contains("12-12"))
+    }
+
+    @Test
+    fun endedRecord_selectedAtStartPlus14_extendsEndDate() {
+        // 距开始日恰好 14 天仍属同一条（不足 15 天不能另起），可延长
+        val records = listOf(rec(1, "2026-12-01", "2026-12-05"))
+        val decision = CycleMarkPlanner.decide(records, d("2026-12-15"), today, 5)
+        assertTrue(decision is MarkDecision.End)
+        assertEquals(d("2026-12-15"), (decision as MarkDecision.End).newEnd)
+    }
+
+    @Test
+    fun endedRecord_selectedAtStartPlus15_startsNew() {
+        // 距开始日 15 天：可另起一次，恢复亮「标记开始」
+        val records = listOf(rec(1, "2026-12-01", "2026-12-05"))
+        val decision = CycleMarkPlanner.decide(records, d("2026-12-16"), today, 5)
+        assertTrue(decision is MarkDecision.Start)
+        assertNull((decision as MarkDecision.Start).endDate)
+    }
+
+    @Test
+    fun endedRecord_withNextRecord_clampsAdjustableEnd() {
+        val records = listOf(rec(1, "2026-12-01", "2026-12-05"), rec(2, "2026-12-20", "2026-12-24"))
+        // 12-15：距上一条 14 天、距下一条 5 天 → 上限 min(12-15, 12-19)=12-15，仍可延长上一条
+        val ok = CycleMarkPlanner.decide(records, d("2026-12-15"), today, 5)
+        assertTrue(ok is MarkDecision.End)
+        assertEquals(1L, (ok as MarkDecision.End).recordId)
+        assertEquals(d("2026-12-15"), ok.newEnd)
+
+        // 12-16：超出上一条的 14 天上限，且距下一条仅 4 天 → 走新建被拦
+        val tooClose = CycleMarkPlanner.decide(records, d("2026-12-16"), today, 5)
+        assertTrue(tooClose is MarkDecision.Blocked)
+        assertTrue((tooClose as MarkDecision.Blocked).reason.contains("下一次"))
     }
 
     @Test
@@ -158,10 +204,11 @@ class CycleMarkPlannerTest {
     fun betweenRecords_checksBothGapsAndClampsEnd() {
         val records = listOf(rec(1, "2026-10-01", "2026-10-05"), rec(2, "2026-11-01", "2026-11-05"))
 
-        // 距上一条开始日 9 天 → 拦截
-        val tooCloseToPrev = CycleMarkPlanner.decide(records, d("2026-10-10"), today, 5)
-        assertTrue(tooCloseToPrev is MarkDecision.Blocked)
-        assertTrue((tooCloseToPrev as MarkDecision.Blocked).reason.contains("上一次"))
+        // 距上一条开始日 9 天 → 不足 15 天不能另起，改为延长 10-01 那条
+        val closeToPrev = CycleMarkPlanner.decide(records, d("2026-10-10"), today, 5)
+        assertTrue(closeToPrev is MarkDecision.End)
+        assertEquals(1L, (closeToPrev as MarkDecision.End).recordId)
+        assertEquals(d("2026-10-10"), closeToPrev.newEnd)
 
         // 10-16：距上一条 15 天、距下一条 16 天 → 合法补录，end = 10-20
         val ok = CycleMarkPlanner.decide(records, d("2026-10-16"), today, 5)

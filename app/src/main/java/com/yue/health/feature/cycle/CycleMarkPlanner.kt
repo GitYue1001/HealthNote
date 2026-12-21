@@ -79,10 +79,16 @@ object CycleMarkPlanner {
             return MarkDecision.End(ongoing.id, ongoing.startDate, selected, hint)
         }
 
-        // 无进行中记录：所选日期落在某条已结束记录内 → 修改该记录的结束日
+        // 无进行中记录：所选日期落在某条已结束记录的「可调整结束日」区间内 → 修改该记录的结束日。
+        // 区间 = [开始日, min(开始日+14天, 下一条开始日−1天)]：补录后想按实际时长把结束日往后延，
+        // 只要仍与上一条开始日间隔不足 15 天（不能另起一次经期），就当作调整这一条的结束日。
         val containing = sorted.firstOrNull { rec ->
-            val end = rec.endDate ?: rec.startDate
-            !selected.isBefore(rec.startDate) && !selected.isAfter(end)
+            val nextStart = sorted.firstOrNull { it.startDate > rec.startDate }?.startDate
+            val adjustableEnd = minOf(
+                rec.startDate.plusDays((CyclePredictor.MIN_RECORD_GAP - 1).toLong()),
+                nextStart?.minusDays(1) ?: LocalDate.MAX
+            )
+            !selected.isBefore(rec.startDate) && !selected.isAfter(adjustableEnd)
         }
         if (containing != null) {
             val currentEnd = containing.endDate ?: containing.startDate
