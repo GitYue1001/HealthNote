@@ -2,7 +2,7 @@
 
 无账号、默认纯本地的个人健康记录 App（仅在你主动使用 WebDAV 同步或导出功能时联网 / 写出文件）。需求与设计以 [`docs/健康管理App-需求与实现方案.md`](docs/健康管理App-需求与实现方案.md) 为准；交付与协作约定以 [`docs/CONVENTIONS.md`](docs/CONVENTIONS.md) 为准，版本记录见 [`CHANGELOG.md`](CHANGELOG.md)。
 
-- 包名：`com.yue.health`　应用名：健康手记　当前版本：1.14.0（versionCode 29）
+- 包名：`com.yue.health`　应用名：健康手记　当前版本：1.15.0（versionCode 30）
 - 技术栈：Kotlin 2.4.21 / Jetpack Compose Material 3 / Navigation Compose / Room 2.8.5（KSP）/ DataStore Preferences
 - AGP 9.5.3 + Gradle 9.9.3，minSdk 26 / targetSdk 37 / compileSdk 37.1
 - Manifest 自 1.10.0 起申请 `INTERNET` 与 `ACCESS_NETWORK_STATE`（仅用于用户主动配置的 WebDAV 同步与备份导出/导入）；数据默认只在本机，备份压缩包 / 远端文件均为明文
@@ -19,7 +19,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 ```
 
 APK 按版本号自动命名（版本号唯一来源 `app/build.gradle.kts` 的 `appVersionName`）：
-- 实机测试 / 分发：`app/build/outputs/apk/release/HealthNote-<versionName>-android.apk`（当前 `HealthNote-1.14.0-android.apk`；R8 混淆 + 资源压缩，约 8.6MB（PDFBox 依赖保留用于存量解析代码）；用本机 `~/.android/debug.keystore` 签名，可直接覆盖安装 debug 包且保留数据）。
+- 实机测试 / 分发：`app/build/outputs/apk/release/HealthNote-<versionName>-android.apk`（当前 `HealthNote-1.15.0-android.apk`；R8 混淆 + 资源压缩 + 仅保留中文语言与非运行期元数据裁剪，约 2.35MB；PDFBox 为 `compileOnly` 不打包，恢复解析功能时改回 `implementation`；用本机 `~/.android/debug.keystore` 签名，可直接覆盖安装 debug 包且保留数据）。
 - 开发调试：`app/build/outputs/apk/debug/HealthNote-<versionName>-android-debug.apk`（约 22MB，未混淆、含 Compose 调试工具，仅用于模拟器/开发）。
 
 每次交付 `versionCode` +1，`versionName` 按 SemVer 递增并同步 `CHANGELOG.md`；当前 229 条 JVM 单测基线只增不减。完整流程见 [`docs/CONVENTIONS.md`](docs/CONVENTIONS.md)。
@@ -74,7 +74,7 @@ app/src/main/java/com/yue/health/
   feature/lab/                  体检报告 PDF 模块（1.7.0 起为归档模式）：
     LabModels.kt                领域模型 + 纯函数：归档排序（体检日期由早到晚）、文本型/扫描型判定、行级解析、词典归一、单位换算、异常推断、比较矩阵（后三者为存量代码，界面入口已关闭）
     PdfVault.kt                 AndroidKeyStore AES-256-GCM 文件加密存储 + SHA-256 查重；解密仅到 cacheDir 临时文件
-    PdfTextExtractor.kt         PDFBox-Android 按页提取文本（存量代码，归档模式不再调用）
+    PdfTextExtractor.kt         PDFBox-Android 按页提取文本（存量代码，归档模式不再调用；PDFBox 为 compileOnly 依赖，不打包进 APK）
     LabRepository.kt            导入（SAF→查重→加密→落库，页数用系统 PdfRenderer 读取）；指标/词典/比较矩阵存量方法保留但界面不再调用
     LabViewModel.kt             体检 Tab / 浏览 / PDF 对比共用 ViewModel
     PdfViewer.kt                系统 PdfRenderer：按需渲染当前页 ±1、双指缩放、HorizontalPager 翻页、页码跳转
@@ -125,4 +125,4 @@ app/src/main/java/com/yue/health/
 | M5 体检报告 PDF 模块 | ✅ 1.6.0 起提供导入加密 / 内置查看；1.7.0 起改为归档模式：按体检日期排序、纯 PDF 浏览、双栏 PDF 对比（对比文件自选、每栏可更换）、报告卡片可编辑。识别解析入口已关闭，存量代码与数据保留；累计 159 个 JVM 单测 |
 | M6 药品与过敏模块 | ✅ 1.8.0：药物 / 批次分离、药箱按有效期分组、WorkManager 每日临期 / 过期提醒（总开关 + 提前天数可配）、过敏记录（重度置顶、录入药物时过敏原提示）、可选用药日志；底栏 5 Tab；累计 210 个 JVM 单测 |
 | M7 打磨 + 导出备份 + 应用锁 | 应用锁 ✅ 1.9.0（4 位 PIN、Keystore 加密存储、离开即锁、可选生物识别、5 次错误 30 秒冷却；默认关闭由用户开启；未做防截屏）；1.9.1 修复 SAF 导入闪退（fragment 1.9.2 / biometric 1.4.0）、生物识别失败 3 次回退 PIN、锁屏遮挡弹窗；1.9.2 体检卡片主标题改为体检日期、小字显示机构/页数/备注，修复快速切出返回偶发不弹生物识别 |
-| M8 导出导入 + WebDAV 同步 | ✅ 1.10.0：备份压缩包（backup.json + 解密后的 PDF，明文）导出与覆盖恢复；WebDAV 同步（保存并测试连接 / 上传 / 从云端恢复 / 立即同步冲突二选一 / 修改后 3 秒自动上传默认开启；密码 Keystore AES-GCM 加密存储；备份内容暂不加密）。1.11.0：移除 Excel 导入导出；身体记录拆单项/全部弹层，经期记录卡（最近 2 条）与设置齿轮、五页顶栏齿轮统一；1.12.0：多输入框表单回车「下一项」跳转（最后一项收起键盘，备注多行框同样生效），BMI 状态标签与正常范围；1.12.1：修复表单输入框被键盘遮挡（滚动容器 imePadding 移到 verticalScroll 之前）；1.12.2：身体趋势页「＋ 记录一次」按钮上移到趋势图下方，补录经期后可按实际时长延长结束日（距开始日不足 15 天时改为延长而非另起一次）；1.13.0：新增药品保存后直接进详情、新增批次数量默认 1、眼镜新增镜框尺寸（宽□鼻梁宽-镜腿长，DB v7）；1.14.0：眼镜主页两卡整卡点击进对应记录页（无记录直接新增）、去掉卡片「编辑/查看」与主页「验光记录/眼镜记录」入口、三个记录页新增按钮置顶、经期主页精简为整卡记录入口；累计 229 个 JVM 单测 |
+| M8 导出导入 + WebDAV 同步 | ✅ 1.10.0：备份压缩包（backup.json + 解密后的 PDF，明文）导出与覆盖恢复；WebDAV 同步（保存并测试连接 / 上传 / 从云端恢复 / 立即同步冲突二选一 / 修改后 3 秒自动上传默认开启；密码 Keystore AES-GCM 加密存储；备份内容暂不加密）。1.11.0：移除 Excel 导入导出；身体记录拆单项/全部弹层，经期记录卡（最近 2 条）与设置齿轮、五页顶栏齿轮统一；1.12.0：多输入框表单回车「下一项」跳转（最后一项收起键盘，备注多行框同样生效），BMI 状态标签与正常范围；1.12.1：修复表单输入框被键盘遮挡（滚动容器 imePadding 移到 verticalScroll 之前）；1.12.2：身体趋势页「＋ 记录一次」按钮上移到趋势图下方，补录经期后可按实际时长延长结束日（距开始日不足 15 天时改为延长而非另起一次）；1.13.0：新增药品保存后直接进详情、新增批次数量默认 1、眼镜新增镜框尺寸（宽□鼻梁宽-镜腿长，DB v7）；1.14.0：眼镜主页两卡整卡点击进对应记录页（无记录直接新增）、去掉卡片「编辑/查看」与主页「验光记录/眼镜记录」入口、三个记录页新增按钮置顶、经期主页精简为整卡记录入口；1.15.0：压缩 APK 体积（PDFBox 改为 compileOnly 不打包、仅保留中文资源与非必要元数据裁剪，8.21MB → 2.35MB）；累计 229 个 JVM 单测 |

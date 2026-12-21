@@ -2,6 +2,14 @@
 
 本文件记录每个版本的更新内容。每个版本用 `## <version>` 起头（与 `app/build.gradle.kts` 的 `appVersionName` 一致），不要改动这个格式。
 
+## 1.15.0
+
+- **APK 体积压缩**：release 包从 8.21 MB 降到约 2.35 MB（减少约 71%）。解析入口关闭后仍被打包的 PDFBox 运行时资源不再进入 APK（BouncyCastle 约 4.15 MB + PDFBox / FontBox 字体与 CMap 约 1.63 MB）：`pdfbox-android` 改为仅编译与单测依赖（`compileOnly` + `testImplementation`），解析源码 `PdfTextExtractor` 与旧单测保留不动；以后恢复解析功能时改回 `implementation` 并恢复初始化调用即可。
+- **资源精简**：仅保留 `zh-rCN` 语言资源（去掉 AndroidX 自带的其他语言翻译），并排除 `.version` 标记、Kotlin 模块 / 工具元数据、协程调试探针 `DebugProbesKt.bin` 等非运行期文件。
+- **功能不变**：PDF 导入、查看、对比与归档仍走系统 `PdfRenderer`，存量 PDF、数据库与备份格式均不受影响。
+- 单测保持 **229 条**；版本 1.15.0 / versionCode 30。
+- 升级：同一签名，可直接覆盖安装，数据不会丢失；要求 Android 8.0 及以上。
+
 ## 1.14.0
 
 - **眼镜主页卡片改为整卡点击**：去掉「当前佩戴」卡右上角「编辑」、「最近验光」卡右上角「查看」，以及主页下方「验光记录」「眼镜记录」两个按钮；两张大卡现在整卡可点击——有记录进对应记录页、无记录直接进新增页；主页只保留底部「＋ 新增眼镜」「＋ 新增验光」两个新增入口。

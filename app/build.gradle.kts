@@ -7,7 +7,7 @@ plugins {
 }
 
 /** 版本号唯一来源：每次交付 versionCode +1，versionName 按 SemVer 递增。 */
-val appVersionName = "1.14.0"
+val appVersionName = "1.15.0"
 
 android {
     namespace = "com.yue.health"
@@ -24,7 +24,7 @@ android {
         applicationId = "com.yue.health"
         minSdk = 26
         targetSdk = 37
-        versionCode = 29
+        versionCode = 30
         versionName = appVersionName
     }
 
@@ -67,7 +67,21 @@ android {
     }
 
     packaging {
-        resources.excludes += setOf("/META-INF/{AL2.0,LGPL2.1}")
+        resources.excludes += setOf(
+            "/META-INF/{AL2.0,LGPL2.1}",
+            // 非运行期必需的元数据：依赖 .version 标记、Kotlin 模块/工具元数据、协程调试探针
+            "/META-INF/*.version",
+            "/META-INF/*.kotlin_module",
+            "/META-INF/com/android/build/gradle/app-metadata.properties",
+            "/META-INF/version-control-info.textproto",
+            "/DebugProbesKt.bin",
+            "/kotlin-tooling-metadata.json"
+        )
+    }
+
+    androidResources {
+        // 仅中文使用：只保留 zh-rCN 语言资源（默认 values 始终保留）
+        localeFilters += "zh-rCN"
     }
 }
 
@@ -122,8 +136,11 @@ dependencies {
     implementation("androidx.biometric:biometric:1.4.0")
     implementation("androidx.fragment:fragment:1.9.2")
 
-    // 体检报告 PDF：内置查看走系统 PdfRenderer（体积 0），文本提取用 PDFBox-Android（纯 Java）
-    implementation("com.tom-roush:pdfbox-android:2.0.27.0")
+    // 体检报告 PDF：内置查看走系统 PdfRenderer（体积 0）。解析入口已关闭（1.7.1 起），
+    // PDFBox 仅编译与单测需要，不当做运行时依赖（否则会带入 ~5.8MB 的 BouncyCastle 与字体资源）。
+    // 恢复解析功能时改回 implementation 并同步恢复 PdfTextExtractor.init 调用。
+    compileOnly("com.tom-roush:pdfbox-android:2.0.27.0")
+    testImplementation("com.tom-roush:pdfbox-android:2.0.27.0")
 
     testImplementation("junit:junit:4.13.2")
 
