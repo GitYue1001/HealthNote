@@ -52,17 +52,20 @@ fun ExamListScreen(
         OpticsTopBar(
             title = "验光记录",
             onBack = onBack
-        ) {
-            TextButton(onClick = onAddExam) {
-                Text("＋ 新增", style = MaterialTheme.typography.labelLarge)
-            }
-        }
+        )
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            item {
+                InkPillButton(
+                    text = "＋ 新增验光",
+                    onClick = onAddExam,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
             if (!state.loading && state.exams.isEmpty()) {
                 item {
                     HealthCard {
@@ -81,13 +84,6 @@ fun ExamListScreen(
                     exam = exam,
                     onClick = { onOpenExam(exam.id) },
                     onDelete = { pendingDelete = exam }
-                )
-            }
-            item {
-                InkPillButton(
-                    text = "＋ 新增验光",
-                    onClick = onAddExam,
-                    modifier = Modifier.fillMaxWidth()
                 )
             }
         }

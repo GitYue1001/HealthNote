@@ -40,7 +40,11 @@ import com.yue.health.core.design.HealthDatePickerDialog
 import com.yue.health.core.design.InkPillButton
 import com.yue.health.core.design.SelectableRow
 import com.yue.health.core.design.bindField
+import com.yue.health.core.design.formField
+import com.yue.health.core.design.formImeActions
+import com.yue.health.core.design.formImeOptions
 import com.yue.health.core.design.rememberFormFocus
+import androidx.compose.material3.OutlinedTextField
 import java.time.LocalDate
 import kotlin.math.abs
 
@@ -62,15 +66,18 @@ fun GlassesEditScreen(
     val scheme = MaterialTheme.colorScheme
     val isNew = glassesId == 0L
     // 回车「下一项」顺序：左眼(0-2) → 右眼(3-5) → 双眼瞳距(6) → 左右单眼瞳距(7-8)
-    // → 其他折射率(9，仅选「其他」时) → 重量/材质/品牌/备注(10-13)
+    // → 其他折射率(9，仅选「其他」时) → 重量(10) → 镜框宽/鼻梁宽/镜腿长(11-13) → 材质/品牌/备注(14-16)
     val form = rememberFormFocus()
     val pdForm = form.bindField(6)
     val leftPdForm = form.bindField(7)
     val rightPdForm = form.bindField(8)
     val weightForm = form.bindField(10)
-    val frameMaterialForm = form.bindField(11)
-    val frameNoteForm = form.bindField(12)
-    val noteForm = form.bindField(13)
+    val frameWidthForm = form.bindField(11)
+    val frameBridgeForm = form.bindField(12)
+    val frameTempleForm = form.bindField(13)
+    val frameMaterialForm = form.bindField(14)
+    val frameNoteForm = form.bindField(15)
+    val noteForm = form.bindField(16)
 
     var initialized by remember(glassesId, examId) { mutableStateOf(glassesId == 0L && examId == 0L) }
     var purchaseDate by remember { mutableStateOf<LocalDate?>(LocalDate.now()) }
@@ -86,6 +93,9 @@ fun GlassesEditScreen(
     var weight by remember { mutableStateOf("") }
     var frameMaterial by remember { mutableStateOf("") }
     var frameNote by remember { mutableStateOf("") }
+    var frameWidth by remember { mutableStateOf("") }
+    var frameBridge by remember { mutableStateOf("") }
+    var frameTemple by remember { mutableStateOf("") }
     var note by remember { mutableStateOf("") }
     var sourceExamId by remember { mutableStateOf<Long?>(null) }
     var errors by remember { mutableStateOf<Map<OpticsField, String>>(emptyMap()) }
@@ -124,6 +134,11 @@ fun GlassesEditScreen(
                     weight = formatWeight(g.weightG)
                     frameMaterial = g.frameMaterial.orEmpty()
                     frameNote = g.frameNote.orEmpty()
+                    splitFrameParams(g.frameParams).let { (w, b, t) ->
+                        frameWidth = w
+                        frameBridge = b
+                        frameTemple = t
+                    }
                     note = g.note.orEmpty()
                     sourceExamId = g.sourceExamId
                     val idx = g.refractiveIndex
@@ -354,6 +369,51 @@ fun GlassesEditScreen(
                     formField = weightForm
                 )
                 Spacer(Modifier.height(8.dp))
+                Text("镜框尺寸（可选，mm）", style = MaterialTheme.typography.labelLarge, color = scheme.onSurfaceVariant)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    OutlinedTextField(
+                        value = frameWidth,
+                        onValueChange = { if (acceptFrameNumber(it)) { frameWidth = it; clearErrors(OpticsField.FRAME_PARAMS) } },
+                        label = { Text("镜框宽") },
+                        singleLine = true,
+                        keyboardOptions = formImeOptions(frameWidthForm),
+                        keyboardActions = formImeActions(frameWidthForm),
+                        modifier = Modifier.weight(1f).formField(frameWidthForm)
+                    )
+                    Text("□", style = MaterialTheme.typography.titleLarge, color = scheme.onSurfaceVariant)
+                    OutlinedTextField(
+                        value = frameBridge,
+                        onValueChange = { if (acceptFrameNumber(it)) { frameBridge = it; clearErrors(OpticsField.FRAME_PARAMS) } },
+                        label = { Text("鼻梁宽") },
+                        singleLine = true,
+                        keyboardOptions = formImeOptions(frameBridgeForm),
+                        keyboardActions = formImeActions(frameBridgeForm),
+                        modifier = Modifier.weight(1f).formField(frameBridgeForm)
+                    )
+                    Text("−", style = MaterialTheme.typography.titleLarge, color = scheme.onSurfaceVariant)
+                    OutlinedTextField(
+                        value = frameTemple,
+                        onValueChange = { if (acceptFrameNumber(it)) { frameTemple = it; clearErrors(OpticsField.FRAME_PARAMS) } },
+                        label = { Text("镜腿长") },
+                        singleLine = true,
+                        keyboardOptions = formImeOptions(frameTempleForm),
+                        keyboardActions = formImeActions(frameTempleForm),
+                        modifier = Modifier.weight(1f).formField(frameTempleForm)
+                    )
+                }
+                Text(
+                    text = "如 52□18-145：镜框宽 □ 鼻梁宽 - 镜腿长；可只填部分或留空",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = scheme.onSurfaceVariant
+                )
+                if (errors[OpticsField.FRAME_PARAMS] != null) {
+                    Text(errors[OpticsField.FRAME_PARAMS]!!, color = scheme.error, style = MaterialTheme.typography.bodySmall)
+                }
+                Spacer(Modifier.height(8.dp))
                 PlainField(
                     label = "镜架材质（可选）",
                     value = frameMaterial,
@@ -430,6 +490,9 @@ fun GlassesEditScreen(
                         weightG = weight,
                         frameMaterial = frameMaterial,
                         frameNote = frameNote,
+                        frameWidth = frameWidth,
+                        frameBridge = frameBridge,
+                        frameTemple = frameTemple,
                         note = note,
                         isCurrent = isCurrent,
                         sourceExamId = sourceExamId

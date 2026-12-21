@@ -137,6 +137,8 @@ data class GlassesEntity(
     val weightG: Double,
     val frameMaterial: String? = null,
     val frameNote: String? = null,
+    /** 镜框尺寸：镜框宽□鼻梁宽-镜腿长（如 52□18-145）；可空。 */
+    val frameParams: String? = null,
     val sourceExamId: Long? = null,
     val note: String? = null,
     val createdAt: Long = System.currentTimeMillis(),

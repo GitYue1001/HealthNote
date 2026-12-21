@@ -126,6 +126,7 @@ object BackupJson {
                 put("weightG", g.weightG)
                 putNullable("frameMaterial", g.frameMaterial)
                 putNullable("frameNote", g.frameNote)
+                putNullable("frameParams", g.frameParams)
                 putNullable("sourceExamId", g.sourceExamId)
                 putNullable("note", g.note)
                 put("createdAt", g.createdAt)
@@ -352,6 +353,7 @@ object BackupJson {
                     weightG = o.d("weightG"),
                     frameMaterial = o.sn("frameMaterial"),
                     frameNote = o.sn("frameNote"),
+                    frameParams = o.sn("frameParams"),
                     sourceExamId = o.ln("sourceExamId"),
                     note = o.sn("note"),
                     createdAt = o.l("createdAt"),

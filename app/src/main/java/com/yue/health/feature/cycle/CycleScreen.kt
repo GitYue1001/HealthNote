@@ -306,21 +306,15 @@ fun CycleScreen(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(10.dp))
-                            .clickable { onOpenRecords() }
-                            .padding(vertical = 4.dp)
-                    ) {
-                        Text(text = "记录经期", style = MaterialTheme.typography.titleMedium)
-                        if (selectedDate != today) {
-                            Text(
-                                text = "已选 ${selectedDate.fmtMd()}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = scheme.onSurfaceVariant
-                            )
-                        }
+                    if (selectedDate != today) {
+                        Text(
+                            text = "已选 ${selectedDate.fmtMd()}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = scheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f)
+                        )
+                    } else {
+                        Spacer(Modifier.weight(1f))
                     }
                     InkPillButton(
                         text = decision.actionLabel,
@@ -366,27 +360,18 @@ fun CycleScreen(
                 }
             }
 
-            // ---- 经期记录（最近两条，点击标题 / 全部进入完整列表） ----
+            // ---- 经期记录（最近两条整卡点击进入完整列表） ----
             if (hasRecords) {
                 Spacer(Modifier.height(12.dp))
-                HealthCard(contentPadding = PaddingValues(16.dp)) {
+                HealthCard(onClick = onOpenRecords, contentPadding = PaddingValues(16.dp)) {
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable { onOpenRecords() },
+                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
                             text = "经期记录",
                             style = MaterialTheme.typography.titleMedium,
                             modifier = Modifier.weight(1f)
-                        )
-                        Text(
-                            text = "全部",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = scheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)
                         )
                     }
                     Spacer(Modifier.height(2.dp))

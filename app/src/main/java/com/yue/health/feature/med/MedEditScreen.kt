@@ -48,7 +48,8 @@ private val DOSAGE_FORMS = listOf("片剂", "胶囊", "颗粒", "液体", "外�
 @Composable
 fun MedEditScreen(
     medicationId: Long,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onSaved: (Long) -> Unit = {}
 ) {
     val vm: MedViewModel = viewModel()
     val allergies by vm.allergies.collectAsStateWithLifecycle()
@@ -191,8 +192,9 @@ fun MedEditScreen(
                 if (name.isBlank()) {
                     nameError = "请填写药物名称"
                 } else {
-                    vm.saveMedication(medicationId, name, genericName, brandName, usageDesc, dosageForm, note) {
-                        onBack()
+                    vm.saveMedication(medicationId, name, genericName, brandName, usageDesc, dosageForm, note) { savedId ->
+                        // 新增药品保存后跳详情页（编辑已有药品保持原样返回）
+                        if (medicationId <= 0L) onSaved(savedId) else onBack()
                     }
                 }
             },

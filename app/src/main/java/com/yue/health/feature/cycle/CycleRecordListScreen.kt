@@ -60,10 +60,17 @@ fun CycleRecordListScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            item {
+                InkPillButton(
+                    text = "新增记录",
+                    onClick = { editing = null; sheetOpen = true },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
             if (!state.loading && records.isEmpty()) {
                 item {
                     Text(
-                        text = "还没有经期记录，点下方「新增记录」添加一次。",
+                        text = "还没有经期记录，点上方「新增记录」添加一次。",
                         style = MaterialTheme.typography.bodyMedium,
                         color = scheme.onSurfaceVariant
                     )
@@ -110,14 +117,6 @@ fun CycleRecordListScreen(
                         )
                     }
                 }
-            }
-            item {
-                Spacer(Modifier.height(4.dp))
-                InkPillButton(
-                    text = "新增记录",
-                    onClick = { editing = null; sheetOpen = true },
-                    modifier = Modifier.fillMaxWidth()
-                )
             }
         }
     }

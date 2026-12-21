@@ -98,6 +98,7 @@ class OpticsRepository(context: Context) {
                     weightG = draft.weightG,
                     frameMaterial = draft.frameMaterial,
                     frameNote = draft.frameNote,
+                    frameParams = draft.frameParams,
                     sourceExamId = draft.sourceExamId,
                     note = draft.note,
                     createdAt = now,
@@ -125,6 +126,7 @@ class OpticsRepository(context: Context) {
                 weightG = draft.weightG,
                 frameMaterial = draft.frameMaterial,
                 frameNote = draft.frameNote,
+                frameParams = draft.frameParams,
                 sourceExamId = draft.sourceExamId,
                 note = draft.note,
                 updatedAt = now
@@ -173,6 +175,7 @@ private fun GlassesEntity.toDomain(): Glasses = Glasses(
     weightG = weightG,
     frameMaterial = frameMaterial,
     frameNote = frameNote,
+    frameParams = frameParams,
     sourceExamId = sourceExamId,
     note = note
 )

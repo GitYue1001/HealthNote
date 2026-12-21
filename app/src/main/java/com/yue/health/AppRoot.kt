@@ -253,9 +253,6 @@ fun AppRoot(openCycleTabSignal: Int = 0) {
                 PageSurface {
                     OpticsScreen(
                         onOpenSettings = { navController.navigate(ROUTE_SETTINGS) { launchSingleTop = true } },
-                        onOpenGlassesEdit = { id ->
-                            navController.navigate("optics/glasses/edit?glassesId=$id&examId=0") { launchSingleTop = true }
-                        },
                         onAddGlasses = {
                             navController.navigate("optics/glasses/edit?glassesId=0&examId=0") { launchSingleTop = true }
                         },
@@ -412,7 +409,13 @@ fun AppRoot(openCycleTabSignal: Int = 0) {
                 PageSurface {
                     MedEditScreen(
                         medicationId = entry.arguments?.getLong("medicationId") ?: 0L,
-                        onBack = { navController.popBackStack() }
+                        onBack = { navController.popBackStack() },
+                        onSaved = { id ->
+                            // 新增保存后直接进详情页，并移除编辑页出栈（返回不会回到已保存的编辑页）
+                            navController.navigate("med/detail/$id") {
+                                popUpTo("med/edit?medicationId=0") { inclusive = true }
+                            }
+                        }
                     )
                 }
             }

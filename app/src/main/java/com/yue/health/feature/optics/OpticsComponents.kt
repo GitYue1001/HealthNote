@@ -318,7 +318,8 @@ fun GlassesListCard(
                 Text(
                     text = "瞳距 ${formatPd(glasses.pd)} mm" +
                         (glasses.refractiveIndex?.let { " · 折射率 ${formatIndex(it)}" } ?: "") +
-                        " · ${formatWeight(glasses.weightG)} g",
+                        " · ${formatWeight(glasses.weightG)} g" +
+                        (glasses.frameParams?.takeIf { it.isNotBlank() }?.let { " · 镜框 $it" } ?: ""),
                     style = MaterialTheme.typography.bodySmall,
                     color = scheme.onSurfaceVariant
                 )

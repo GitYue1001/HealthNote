@@ -525,4 +525,60 @@ class OpticsModelsTest {
         assertTrue(acceptIndexText("6"))
         assertFalse(acceptIndexText("16"))
     }
+
+    // ---- 镜框尺寸（1.13.0）----
+
+    @Test
+    fun frameParams_formatAndSplit() {
+        assertEquals("52□18-145", formatFrameParams("52", "18", "145"))
+        assertEquals("52□-145", formatFrameParams("52", "", "145"))
+        assertEquals("□18-", formatFrameParams("", "18", ""))
+        assertNull(formatFrameParams("", "", ""))
+        assertNull(formatFrameParams("  ", "", " "))
+
+        val full = splitFrameParams("52□18-145")
+        assertEquals("52", full.first)
+        assertEquals("18", full.second)
+        assertEquals("145", full.third)
+        val partial = splitFrameParams("52□-145")
+        assertEquals("52", partial.first)
+        assertEquals("", partial.second)
+        assertEquals("145", partial.third)
+        val empty = splitFrameParams(null)
+        assertEquals("", empty.first)
+        assertEquals("", empty.second)
+        assertEquals("", empty.third)
+    }
+
+    @Test
+    fun frameParams_acceptAndValidate() {
+        assertTrue(acceptFrameNumber(""))
+        assertTrue(acceptFrameNumber("52"))
+        assertTrue(acceptFrameNumber("1"))
+        assertFalse(acceptFrameNumber("0"))
+        assertFalse(acceptFrameNumber("1000"))
+        assertFalse(acceptFrameNumber("5a"))
+        assertFalse(acceptFrameNumber("-5"))
+
+        assertNull(frameNumberError("", "镜框宽"))
+        assertNull(frameNumberError("52", "镜框宽"))
+        assertTrue(frameNumberError("abc", "镜框宽")!!.contains("正整数"))
+        assertTrue(frameNumberError("0", "镜框宽")!!.contains("范围"))
+        assertTrue(frameNumberError("1000", "镜腿长")!!.contains("范围"))
+    }
+
+    @Test
+    fun validateGlasses_frameParamsRoundTripAndRejectInvalid() {
+        val input = validGlassesInput().copy(frameWidth = "52", frameBridge = "18", frameTemple = "145")
+        val result = validateGlassesInput(input)
+        assertNotNull(result.draft)
+        assertEquals("52□18-145", result.draft!!.frameParams)
+
+        val empty = validateGlassesInput(validGlassesInput())
+        assertNull(empty.draft!!.frameParams)
+
+        val invalid = validateGlassesInput(validGlassesInput().copy(frameWidth = "abc"))
+        assertNotNull(invalid.errors[OpticsField.FRAME_PARAMS])
+        assertNull(invalid.draft)
+    }
 }

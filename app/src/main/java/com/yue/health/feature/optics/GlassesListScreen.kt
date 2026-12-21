@@ -44,17 +44,20 @@ fun GlassesListScreen(
         OpticsTopBar(
             title = "眼镜记录",
             onBack = onBack
-        ) {
-            TextButton(onClick = onAddGlasses) {
-                Text("＋ 新增", style = MaterialTheme.typography.labelLarge)
-            }
-        }
+        )
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            item {
+                InkPillButton(
+                    text = "＋ 新增眼镜",
+                    onClick = onAddGlasses,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
             if (!state.loading && state.glasses.isEmpty()) {
                 item {
                     HealthCard {
@@ -74,13 +77,6 @@ fun GlassesListScreen(
                     onClick = { onOpenGlasses(g.id) },
                     onSetCurrent = { vm.setCurrentGlasses(g.id) },
                     onDelete = { pendingDelete = g }
-                )
-            }
-            item {
-                InkPillButton(
-                    text = "＋ 新增眼镜",
-                    onClick = onAddGlasses,
-                    modifier = Modifier.fillMaxWidth()
                 )
             }
         }

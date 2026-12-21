@@ -43,6 +43,8 @@ data class Glasses(
     val weightG: Double,
     val frameMaterial: String? = null,
     val frameNote: String? = null,
+    /** 镜框尺寸（镜框宽□鼻梁宽-镜腿长，如 52□18-145）。 */
+    val frameParams: String? = null,
     val sourceExamId: Long? = null,
     val note: String? = null
 ) {
@@ -56,7 +58,7 @@ enum class OpticsField {
     RIGHT_SPH, RIGHT_CYL, RIGHT_AXIS,
     PD, LEFT_PD, RIGHT_PD,
     ORG, OPTOMETRIST, NOTE,
-    NAME, REFRACTIVE_INDEX, WEIGHT, FRAME_MATERIAL, FRAME_NOTE
+    NAME, REFRACTIVE_INDEX, WEIGHT, FRAME_MATERIAL, FRAME_NOTE, FRAME_PARAMS
 }
 
 /** 表单里一只眼的原始输入文本。sph、cyl 均为绝对值文本（不带正负号）；球镜正负由 hyperopia 决定，柱镜一律按负柱镜保存。 */
@@ -106,6 +108,10 @@ data class GlassesFormInput(
     val weightG: String,
     val frameMaterial: String = "",
     val frameNote: String = "",
+    /** 镜框尺寸三个输入框（镜框宽 / 鼻梁宽 / 镜腿长），选填。 */
+    val frameWidth: String = "",
+    val frameBridge: String = "",
+    val frameTemple: String = "",
     val note: String = "",
     val isCurrent: Boolean = false,
     val sourceExamId: Long? = null
@@ -124,6 +130,7 @@ data class GlassesDraft(
     val weightG: Double,
     val frameMaterial: String?,
     val frameNote: String?,
+    val frameParams: String? = null,
     val sourceExamId: Long?,
     val note: String?
 )
@@ -144,6 +151,37 @@ const val WEIGHT_MAX = 100.0
 const val INDEX_MIN = 1.40
 const val INDEX_MAX = 1.90
 val REFRACTIVE_INDEX_PRESETS = listOf(1.50, 1.56, 1.60, 1.67, 1.74)
+
+/** 镜框尺寸单格：只收 1~999 的正整数或留空。 */
+fun acceptFrameNumber(text: String): Boolean =
+    text.isEmpty() || (text.length <= 3 && text.all { it.isDigit() } && text.toIntOrNull()?.let { it in 1..999 } == true)
+
+/** 镜框尺寸单格校验：空合法，非空须为 1~999 正整数。 */
+fun frameNumberError(text: String, label: String): String? {
+    val t = text.trim()
+    if (t.isEmpty()) return null
+    val n = t.toIntOrNull() ?: return "$label 请填正整数"
+    if (n !in 1..999) return "$label 范围 1~999"
+    return null
+}
+
+/** 拼接镜框尺寸：三格全空返回 null；否则拼成「宽□鼻梁宽-镜腿长」（留空位保留分隔符）。 */
+fun formatFrameParams(width: String, bridge: String, temple: String): String? {
+    val w = width.trim(); val b = bridge.trim(); val t = temple.trim()
+    if (w.isEmpty() && b.isEmpty() && t.isEmpty()) return null
+    return "$w□$b-$t"
+}
+
+/** 拆分镜框尺寸串回填三格；空 / 非法输入返回三个空串。 */
+fun splitFrameParams(raw: String?): Triple<String, String, String> {
+    if (raw.isNullOrBlank()) return Triple("", "", "")
+    val width = raw.substringBefore('□', missingDelimiterValue = raw)
+    if (!raw.contains('□')) return Triple(width, "", "")
+    val afterSquare = raw.substringAfter('□')
+    val bridge = afterSquare.substringBefore('-', missingDelimiterValue = afterSquare)
+    val temple = if (afterSquare.contains('-')) afterSquare.substringAfter('-') else ""
+    return Triple(width, bridge, temple)
+}
 
 private const val STEP_EPS = 1e-3
 
@@ -377,6 +415,13 @@ fun validateGlassesInput(input: GlassesFormInput): GlassesValidation {
     val frameNote = cleanText(input.frameNote, 60)
     if (frameNote.second != null) errors[OpticsField.FRAME_NOTE] = "品牌 / 型号最多 60 字"
 
+    val frameWidthError = frameNumberError(input.frameWidth, "镜框宽")
+    val frameBridgeError = frameNumberError(input.frameBridge, "鼻梁宽")
+    val frameTempleError = frameNumberError(input.frameTemple, "镜腿长")
+    val frameParamsError = frameWidthError ?: frameBridgeError ?: frameTempleError
+    if (frameParamsError != null) errors[OpticsField.FRAME_PARAMS] = frameParamsError
+    val frameParams = formatFrameParams(input.frameWidth, input.frameBridge, input.frameTemple)
+
     val note = cleanText(input.note, 200)
     if (note.second != null) errors[OpticsField.NOTE] = "备注最多 200 字"
 
@@ -395,6 +440,7 @@ fun validateGlassesInput(input: GlassesFormInput): GlassesValidation {
         weightG = weight.value!!,
         frameMaterial = frameMaterial.first,
         frameNote = frameNote.first,
+        frameParams = frameParams,
         sourceExamId = input.sourceExamId,
         note = note.first
     )

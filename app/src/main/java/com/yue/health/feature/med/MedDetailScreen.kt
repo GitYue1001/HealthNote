@@ -297,7 +297,7 @@ private fun BatchEditDialog(
     onConfirm: (MedicationBatch) -> Unit
 ) {
     val scheme = MaterialTheme.colorScheme
-    var quantity by remember { mutableStateOf(initial?.let { formatQuantity(it.quantity) } ?: "") }
+    var quantity by remember { mutableStateOf(initial?.let { formatQuantity(it.quantity) } ?: "1") }
     var unit by remember { mutableStateOf(initial?.unit ?: "盒") }
     var expiryText by remember { mutableStateOf(initial?.expiryDate?.toString() ?: "") }
     var purchaseText by remember { mutableStateOf(initial?.purchaseDate?.toString() ?: "") }

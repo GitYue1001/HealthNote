@@ -24,7 +24,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         AllergyRecordEntity::class,
         MedicationLogEntity::class
     ],
-    version = 6,
+    version = 7,
     exportSchema = false
 )
 abstract class HealthDatabase : RoomDatabase() {
@@ -190,6 +190,15 @@ abstract class HealthDatabase : RoomDatabase() {
         """.trimIndent()
 
         /**
+         * v6 → v7：眼镜新增镜框尺寸列 frameParams（1.13.0），如 52□18-145；老数据为 NULL。
+         */
+        val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `glasses` ADD COLUMN `frameParams` TEXT")
+            }
+        }
+
+        /**
          * v5 → v6：药品与过敏模块（1.8.0），新增药物 / 批次 / 过敏 / 用药日志 4 张表（纯新增）。
          */
         val MIGRATION_5_6 = object : Migration(5, 6) {
@@ -291,7 +300,7 @@ abstract class HealthDatabase : RoomDatabase() {
                     HealthDatabase::class.java,
                     "health.db"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
                     .addCallback(seedCallback)
                     .build()
                     .also { instance = it }
