@@ -27,6 +27,8 @@ export ANDROID_HOME="C:/Users/Yue/AppData/Local/Android/Sdk"
 ./gradlew :app:testDebugUnitTest :app:assembleRelease --console=plain
 ```
 
+- **发版（GitHub Actions 自动）**：先在 `CHANGELOG.md` 写好对应版本段并提交推送到 `main`，再给该提交打 annotated tag `v<versionName>` 推上去；`.github/workflows/release.yml` 会自动跑单测、构建并校验签名与版本的 release APK、从 `CHANGELOG.md` 提取正文创建 GitHub Release 并附 APK。依赖 4 个仓库 Secrets：`RELEASE_KEYSTORE_BASE64`、`RELEASE_KEYSTORE_PASSWORD`、`RELEASE_KEY_ALIAS`（`healthnote`）、`RELEASE_KEY_PASSWORD`；缺任一、tag 与 `appVersionName` 不一致或证书指纹不符都会直接失败。
+
 ## 3. 测试与数据安全
 
 - **单元测试只增不减**：当前基线 **229 条 JVM 单测**（`CyclePredictor` / `CycleMarkPlanner` / `ReminderTimeResolver` / `BodyModels` / `OpticsModels` 等纯函数）；未通过或数量下降不交包。
@@ -79,6 +81,6 @@ export ANDROID_HOME="C:/Users/Yue/AppData/Local/Android/Sdk"
 
 ## 8. 暂不采用（以后需要时再议）
 
-- GitHub Actions + tag + Release + R8 `mapping.txt` 自动发版流程：目前直接给 APK，没有正式发版节奏。
+- 自动发版已由 `.github/workflows/release.yml`（`v*` tag 触发）实现，见 §2；暂不加入 `main` 每次推送出包 / PR 检查。
 - 英文提交信息：沿用中文。
 - 更换 release 签名密钥：1.15.1 起已从 `~/.android/debug.keystore` 切换为专用 release keystore（`HealthNote-keys/healthnote-release.jks`，凭证见同目录 `密钥信息.txt` + 备份 `C:\Users\Yue\HealthNote-keys-backup\`）；以后**不得再更换**签名密钥，丢了只能卸载重装丢数据。再换钥需用户明确要求。

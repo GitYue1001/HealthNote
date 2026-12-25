@@ -531,6 +531,7 @@ object CyclePredictor {
 - **构建配置**：`app/build.gradle.kts` 删除 `signingConfigs.local`，新增 `release` 签名配置，从本机 `local.properties`（已在 `.gitignore`）读取 `healthnote.release.storeFile / storePassword / keyAlias / keyPassword`，缺失或文件不存在直接报错不回退；`debug` 与 `release` 两个 buildType 共用该签名（debug 仍 debuggable、不混淆）。
 - **迁移**：1.15.0 及更早版本为旧调试签名，无法覆盖安装 1.15.1——需先导出备份、卸载旧版、安装 1.15.1、导入备份；1.15.1 起同一签名可持续覆盖安装。`CHANGELOG.md` 1.15.1 段已写明。
 - 功能、数据库、备份格式与 1.15.0 相同；单测保持 **229 条**；1.15.1 versionCode 31。
+- **自动发版**：新增 `.github/workflows/release.yml`，由推送 `v*` tag 触发：校验 tag 与 `appVersionName` 一致 → 用仓库 Secrets 的 `RELEASE_KEYSTORE_BASE64` 还原密钥并写 `local.properties` → 跑单测 + `assembleRelease` → 校验 APK 包名 / 版本 / 证书 DN 与 SHA-256 → 提取 `CHANGELOG.md` 对应版本段生成 Release 正文并上传 APK；缺 Secrets、缺日志段或校验不符直接失败。四个 Secrets：`RELEASE_KEYSTORE_BASE64`、`RELEASE_KEYSTORE_PASSWORD`、`RELEASE_KEY_ALIAS`、`RELEASE_KEY_PASSWORD`。
 
 ---
 

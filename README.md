@@ -24,6 +24,8 @@ APK 按版本号自动命名（版本号唯一来源 `app/build.gradle.kts` 的 
 
 每次交付 `versionCode` +1，`versionName` 按 SemVer 递增并同步 `CHANGELOG.md`；当前 229 条 JVM 单测基线只增不减。完整流程见 [`docs/CONVENTIONS.md`](docs/CONVENTIONS.md)。
 
+**自动发版**：推 `v<versionName>` tag 后，GitHub Actions（`.github/workflows/release.yml`）自动跑单测、用专用 release 密钥构建并校验 APK、从 `CHANGELOG.md` 对应段生成正文创建 GitHub Release 并附 APK；需仓库 Secrets `RELEASE_KEYSTORE_BASE64` / `RELEASE_KEYSTORE_PASSWORD` / `RELEASE_KEY_ALIAS` / `RELEASE_KEY_PASSWORD`。
+
 ## 交付与协作约定（摘要）
 
 完整内容见 [`docs/CONVENTIONS.md`](docs/CONVENTIONS.md)：

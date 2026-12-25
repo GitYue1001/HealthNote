@@ -1,0 +1,184 @@
+name: Release
+
+on:
+  push:
+    tags: [ 'v*' ]
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build and publish release
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      # 仓库里的 distributionUrl 指向腾讯镜像（为国内本地开发准备），
+      # GitHub runner 在海外，换成官方地址更快更稳。
+      - name: Prepare Gradle wrapper
+        run: |
+          sed -i 's|^distributionUrl=.*|distributionUrl=https\\://services.gradle.org/distributions/gradle-9.9.3-bin.zip|' \
+            gradle/wrapper/gradle-wrapper.properties
+          grep distributionUrl gradle/wrapper/gradle-wrapper.properties
+          chmod +x gradlew
+
+      # runner 镜像缺 API 37.1（Compose 1.13 强制要求），这里补装。
+      - name: Install SDK components
+        run: |
+          SDKM="$(command -v sdkmanager || true)"
+          if [ -z "$SDKM" ]; then
+            for d in "$ANDROID_HOME" "$ANDROID_SDK_ROOT" /usr/local/lib/android/sdk "$HOME/Android/Sdk"; do
+              if [ -n "$d" ] && [ -x "$d/cmdline-tools/latest/bin/sdkmanager" ]; then
+                SDKM="$d/cmdline-tools/latest/bin/sdkmanager"
+                break
+              fi
+            done
+          fi
+          if [ -z "$SDKM" ]; then
+            echo "::error::找不到 sdkmanager"
+            exit 1
+          fi
+          echo "sdkmanager = $SDKM"
+          "$SDKM" --version || true
+          yes | "$SDKM" --install \
+            "platforms;android-37.1" \
+            "build-tools;37.0.0" \
+            "platform-tools"
+          echo "--- 已装平台 ---"
+          ls "${ANDROID_HOME:-/usr/local/lib/android/sdk}/platforms" || true
+
+      - name: Resolve version
+        id: meta
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          GRADLE_VERSION="$(sed -n 's/^val appVersionName = "\(.*\)"/\1/p' app/build.gradle.kts | head -1)"
+          VERSION_CODE="$(sed -n 's/^ *versionCode = \([0-9][0-9]*\)/\1/p' app/build.gradle.kts | head -1)"
+          echo "tag=${GITHUB_REF_NAME} gradleVersion=${GRADLE_VERSION} versionCode=${VERSION_CODE}"
+          if [ -z "$GRADLE_VERSION" ] || [ -z "$VERSION_CODE" ]; then
+            echo "::error::无法从 app/build.gradle.kts 读取版本号"
+            exit 1
+          fi
+          if [ "$VERSION" != "$GRADLE_VERSION" ]; then
+            echo "::error::tag ${GITHUB_REF_NAME} 与 app/build.gradle.kts 的 appVersionName（${GRADLE_VERSION}）不一致"
+            exit 1
+          fi
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "code=${VERSION_CODE}" >> "$GITHUB_OUTPUT"
+
+      # 专用 release 密钥来自仓库 Secrets；缺任何一项直接失败（Gradle 也不会回退 debug 签名）。
+      - name: Set up release signing
+        env:
+          KS_B64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KS_B64" ] || [ -z "$KS_PASS" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASS" ]; then
+            echo "::error::仓库 Secrets 缺少 RELEASE_KEYSTORE_BASE64 / RELEASE_KEYSTORE_PASSWORD / RELEASE_KEY_ALIAS / RELEASE_KEY_PASSWORD"
+            exit 1
+          fi
+          printf '%s' "$KS_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          test -s "$RUNNER_TEMP/release.jks"
+          {
+            echo "healthnote.release.storeFile=$RUNNER_TEMP/release.jks"
+            echo "healthnote.release.storePassword=$KS_PASS"
+            echo "healthnote.release.keyAlias=$KEY_ALIAS"
+            echo "healthnote.release.keyPassword=$KEY_PASS"
+          } > local.properties
+          echo "已载入 release 密钥并写入 local.properties（仅本次 runner）"
+
+      - name: Run unit tests and build release APK
+        run: ./gradlew :app:testDebugUnitTest :app:assembleRelease --console=plain --stacktrace
+
+      - name: Verify APK
+        id: apk
+        run: |
+          VERSION="${{ steps.meta.outputs.version }}"
+          VERSION_CODE="${{ steps.meta.outputs.code }}"
+          APK="app/build/outputs/apk/release/HealthNote-${VERSION}-android.apk"
+          if [ ! -f "$APK" ]; then
+            echo "::error::找不到 APK：$APK"
+            exit 1
+          fi
+          BT="$ANDROID_HOME/build-tools/37.0.0"
+          CERTS="$("$BT/apksigner" verify --print-certs "$APK")"
+          echo "$CERTS" | head -5
+          if ! echo "$CERTS" | grep -q "certificate DN: CN=HealthNote"; then
+            echo "::error::APK 签名证书 CN 不是 HealthNote"
+            exit 1
+          fi
+          if ! echo "$CERTS" | grep -q "certificate SHA-256 digest: 869a02d0ba2e87ad8ef3e142e595d5e468d387a109a112c504b1a8febd9e8441"; then
+            echo "::error::APK 签名证书 SHA-256 不是专用 release 密钥指纹"
+            exit 1
+          fi
+          BADGING="$("$BT/aapt2" dump badging "$APK")"
+          echo "$BADGING" | grep -E '^package|application-label:'
+          if ! echo "$BADGING" | grep -q "^package: name='com.yue.health' versionCode='${VERSION_CODE}' versionName='${VERSION}'"; then
+            echo "::error::APK 包名 / versionCode / versionName 与预期不一致"
+            exit 1
+          fi
+          SIZE="$(du -h "$APK" | cut -f1)"
+          echo "file=$APK" >> "$GITHUB_OUTPUT"
+          echo "size=$SIZE" >> "$GITHUB_OUTPUT"
+
+      # Release 正文直接写本版内容（唯一来源是 CHANGELOG.md 对应版本段），缺段直接失败。
+      - name: Prepare release notes
+        run: |
+          VERSION="${{ steps.meta.outputs.version }}"
+          awk -v v="$VERSION" '
+            $0 ~ ("^## " v "[[:space:]]*$") { inside = 1; next }
+            inside && /^## / { exit }
+            inside { print }
+          ' CHANGELOG.md > "$RUNNER_TEMP/changes.md"
+          if [ ! -s "$RUNNER_TEMP/changes.md" ]; then
+            echo "::error::CHANGELOG.md 里找不到 ${VERSION} 的段落，先补上再发版"
+            exit 1
+          fi
+          {
+            echo "## 本次更新"
+            echo ""
+            cat "$RUNNER_TEMP/changes.md"
+            echo ""
+            echo "---"
+            echo ""
+            echo "| 项 | 值 |"
+            echo "| --- | --- |"
+            echo "| 版本 | \`${VERSION}\` (versionCode ${{ steps.meta.outputs.code }}) |"
+            echo "| 体积 | ${{ steps.apk.outputs.size }} |"
+            echo "| 包名 | \`com.yue.health\` |"
+            echo "| 签名证书 | CN=HealthNote（SHA-256 \`86:9A:02:D0:BA:2E:87:AD:8E:F3:E1:42:E5:95:D5:E4:68:D3:87:A1:09:A1:12:C5:04:B1:A8:FE:BD:9E:84:41\`） |"
+            echo ""
+            echo "下载下方 APK 直接安装；要求 Android 8.0 及以上。"
+          } > "$RUNNER_TEMP/release-notes.md"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: HealthNote-${{ steps.meta.outputs.version }}-${{ steps.meta.outputs.code }}
+          path: ${{ steps.apk.outputs.file }}
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: HealthNote ${{ steps.meta.outputs.version }}
+          body_path: ${{ runner.temp }}/release-notes.md
+          files: ${{ steps.apk.outputs.file }}
