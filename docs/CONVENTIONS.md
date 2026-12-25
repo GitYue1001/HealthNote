@@ -78,6 +78,7 @@ export ANDROID_HOME="C:/Users/Yue/AppData/Local/Android/Sdk"
 - Android 模拟器是 `user` 镜像，`adb root` 不可用；release APK 非 debuggable，`run-as` 只对 debug 包有效。
 - 房间数据库：`/data/data/com.yue.health/databases/health.db`（`-wal`/`-shm` 同名）；DataStore：`files/datastore/health_prefs.preferences_pb`。
 - 若 SSH 直推失败且 GitHub API 推送脚本不可用，按第 4 条重建：blob 上传 → 带 `base_tree` 建树 → commit → PATCH `refs/heads/main`，并用本地 `git update-ref` 对齐。
+- `settings.gradle.kts` 的阿里云镜像仓库仅在 `CI != true` 时启用（本地构建走镜像；GitHub Actions 自带 `CI=true` 走官方仓库，避免海外访问镜像返回 5xx 中断插件解析）。
 
 ## 8. 暂不采用（以后需要时再议）
 
