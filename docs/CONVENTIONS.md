@@ -14,7 +14,7 @@
 ## 2. 交付物与版本
 
 - **每次改动后都要提供 APK 供实机测试**（没有改动就给当前最新版），用 `present_files` 给出。
-- 统一交付 **release APK**（R8 混淆 + 资源压缩，约 8.6MB，含保留的 PDFBox 依赖；复用 `~/.android/debug.keystore` 签名，可直接覆盖安装且保留数据）。
+- 统一交付 **release APK**（R8 混淆 + 资源压缩，约 2.35MB；**1.15.1 起用专用 release keystore 签名**，密钥在仓库外 `HealthNote-keys/`，路径 / 口令 / 别名只写在本机 `local.properties`，缺配置构建直接失败；debug 与 release 同签名，可互相覆盖安装且保留数据；证书 SHA-256 `86:9A:02:D0:BA:2E:87:AD:8E:F3:E1:42:E5:95:D5:E4:68:D3:87:A1:09:A1:12:C5:04:B1:A8:FE:BD:9E:84:41`。1.15.0 及更早为旧 debug 签名，首次迁移需导出备份→卸载旧版→安装新包→导入备份）。
 - **APK 按版本命名**（`app/build.gradle.kts` 自动生成，勿手改文件名）：
   - release：`app/build/outputs/apk/release/HealthNote-<versionName>-android.apk`
   - debug：`app/build/outputs/apk/debug/HealthNote-<versionName>-android-debug.apk`
@@ -33,7 +33,7 @@ export ANDROID_HOME="C:/Users/Yue/AppData/Local/Android/Sdk"
 - 纯函数 / 校验规则的改动**必须补 JVM 单测**；测试数变化时在交付说明里写实际条数。
 - **模拟器写数据验证前先备份、验后还原**：
   1. 设备固定用 `-s emulator-5554`（本机有两个 adb 设备）。
-  2. 模拟器是 `user` 镜像（不可 root），release 包不可调试；需要读写数据库验证时先覆盖安装 debug 包（同 debug 签名、数据保留，`run-as` 可用）。
+  2. 模拟器是 `user` 镜像（不可 root），release 包不可调试；需要读写数据库验证时先覆盖安装 debug 包（与 release 同签名、数据保留，`run-as` 可用）。
   3. `adb -s emulator-5554 shell am force-stop com.yue.health`。
   4. 备份数据库与偏好设置到 `db-backups/<时间戳>.tar`（已 gitignore；Git Bash 下二进制重定向安全，PowerShell 禁用）：
 
@@ -53,7 +53,7 @@ export ANDROID_HOME="C:/Users/Yue/AppData/Local/Android/Sdk"
 - **一个需求一个提交**；已有未提交改动先单独提交，不与新需求混在一起。
 - 提交前必须跑通 `:app:testDebugUnitTest :app:assembleRelease`。
 - 提交信息用**中文**，前缀沿用 `feat:` / `fix:` / `chore:` / `docs:` / `build:`。
-- 推送：首选 SSH 直推 `git -c core.sshCommand="ssh -o BatchMode=yes" push git@github.com:GitYue1001/Heath-info.git main`（`~/.ssh/config` 已配 ssh.github.com:443）；失败时改走 GitHub API（blob → tree → commit → PATCH ref）。推送后用 `git ls-remote` 核对远端 sha 与本地 `HEAD` 一致，并 `git update-ref refs/remotes/origin/main <sha>` 对齐远端引用。
+- 推送：首选 SSH 直推 `git -c core.sshCommand="ssh -o BatchMode=yes" push git@github.com:GitYue1001/HealthNote.git main`（`~/.ssh/config` 已配 ssh.github.com:443；仓库 2026-12-25 由 Heath-info 改名 HealthNote，旧地址 GitHub 自动重定向）；失败时改走 GitHub API（blob → tree → commit → PATCH ref）。推送后用 `git ls-remote` 核对远端 sha 与本地 `HEAD` 一致，并 `git update-ref refs/remotes/origin/main <sha>` 对齐远端引用。
 
 ## 5. 文档同步清单（功能 / 范围变化时同批更新）
 
@@ -81,4 +81,4 @@ export ANDROID_HOME="C:/Users/Yue/AppData/Local/Android/Sdk"
 
 - GitHub Actions + tag + Release + R8 `mapping.txt` 自动发版流程：目前直接给 APK，没有正式发版节奏。
 - 英文提交信息：沿用中文。
-- 更换 release 签名密钥：现在复用 `~/.android/debug.keystore` 以支持覆盖安装保留数据；激进换钥会要求旧包卸载重装（丢数据），除非用户明确要求，否则不改。
+- 更换 release 签名密钥：1.15.1 起已从 `~/.android/debug.keystore` 切换为专用 release keystore（`HealthNote-keys/healthnote-release.jks`，凭证见同目录 `密钥信息.txt` + 备份 `C:\Users\Yue\HealthNote-keys-backup\`）；以后**不得再更换**签名密钥，丢了只能卸载重装丢数据。再换钥需用户明确要求。

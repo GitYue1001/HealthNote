@@ -2,6 +2,13 @@
 
 本文件记录每个版本的更新内容。每个版本用 `## <version>` 起头（与 `app/build.gradle.kts` 的 `appVersionName` 一致），不要改动这个格式。
 
+## 1.15.1
+
+- **专用 release 签名密钥**：不再复用 `~/.android/debug.keystore`，改用专用 release keystore（`CN=HealthNote`，RSA 2048，有效期至 2126-12-01，证书 SHA-256 `86:9A:02:D0:BA:2E:87:AD:8E:F3:E1:42:E5:95:D5:E4:68:D3:87:A1:09:A1:12:C5:04:B1:A8:FE:BD:9E:84:41`）；密钥放在仓库外 `HealthNote-keys/`（另有备份），路径与口令只写在本机 `local.properties`，不进仓库；以后所有版本用同一签名可持续覆盖安装。
+- **debug 与 release 同签名**：debug 包也改用该 release 密钥（仍可调试、未混淆），保持可互相覆盖安装且保留数据。
+- 功能、数据库、备份格式与 1.15.0 完全一致；单测保持 **229 条**；版本 1.15.1 / versionCode 31。
+- 升级：**从 1.15.0 及更早版本（旧调试签名）首次升级无法直接覆盖**——请先在「设置 → 数据与同步」导出备份，卸载旧版后安装 1.15.1，再导入备份；从 1.15.1 起同一签名，可直接覆盖安装，数据不会丢失；要求 Android 8.0 及以上。
+
 ## 1.15.0
 
 - **APK 体积压缩**：release 包从 8.21 MB 降到约 2.35 MB（减少约 71%）。解析入口关闭后仍被打包的 PDFBox 运行时资源不再进入 APK（BouncyCastle 约 4.15 MB + PDFBox / FontBox 字体与 CMap 约 1.63 MB）：`pdfbox-android` 改为仅编译与单测依赖（`compileOnly` + `testImplementation`），解析源码 `PdfTextExtractor` 与旧单测保留不动；以后恢复解析功能时改回 `implementation` 并恢复初始化调用即可。

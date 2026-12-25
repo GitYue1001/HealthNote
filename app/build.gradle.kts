@@ -1,4 +1,5 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.util.Properties
 
 plugins {
     id("com.android.application")
@@ -7,7 +8,13 @@ plugins {
 }
 
 /** 版本号唯一来源：每次交付 versionCode +1，versionName 按 SemVer 递增。 */
-val appVersionName = "1.15.0"
+val appVersionName = "1.15.1"
+
+// 专用 release 签名密钥：路径与口令只放本机 local.properties（gitignore），不进仓库。
+val localSigningProps = Properties().apply {
+    val f = rootProject.file("local.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
+}
 
 android {
     namespace = "com.yue.health"
@@ -24,32 +31,37 @@ android {
         applicationId = "com.yue.health"
         minSdk = 26
         targetSdk = 37
-        versionCode = 30
+        versionCode = 31
         versionName = appVersionName
     }
 
     signingConfigs {
-        // 个人自用签名：复用本机 Android 调试证书，保证 release 包可直接覆盖安装调试包（数据不丢）。
-        create("local") {
-            val debugKeystore = File(System.getProperty("user.home"), ".android/debug.keystore")
-            if (debugKeystore.exists()) {
-                storeFile = debugKeystore
-                storePassword = "android"
-                keyAlias = "androiddebugkey"
-                keyPassword = "android"
-            }
+        // 专用 release 签名（1.15.1 起）：密钥在仓库外 HealthNote-keys/，缺失直接报错，不回退 debug 签名。
+        // debug 与 release 共用同一签名，保持可互相覆盖安装且保留数据。
+        create("release") {
+            val storePath = localSigningProps.getProperty("healthnote.release.storeFile")
+                ?: error("缺少签名配置：请在 local.properties 配置 healthnote.release.storeFile")
+            val storePass = localSigningProps.getProperty("healthnote.release.storePassword")
+                ?: error("缺少签名配置：请在 local.properties 配置 healthnote.release.storePassword")
+            val ks = file(storePath)
+            if (!ks.exists()) error("找不到 release 签名密钥：$storePath")
+            storeFile = ks
+            storePassword = storePass
+            keyAlias = localSigningProps.getProperty("healthnote.release.keyAlias") ?: "healthnote"
+            keyPassword = localSigningProps.getProperty("healthnote.release.keyPassword") ?: storePass
         }
     }
 
     buildTypes {
         debug {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("release")
         }
         release {
             // R8 混淆 + 资源压缩：体积从 ~22MB 降到 ~2MB
             isMinifyEnabled = true
             isShrinkResources = true
-            signingConfig = signingConfigs.getByName("local")
+            signingConfig = signingConfigs.getByName("release")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
