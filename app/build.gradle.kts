@@ -8,7 +8,7 @@ plugins {
 }
 
 /** 版本号唯一来源：每次交付 versionCode +1，versionName 按 SemVer 递增。 */
-val appVersionName = "1.15.1"
+val appVersionName = "1.16.0"
 
 // 专用 release 签名密钥：路径与口令只放本机 local.properties（gitignore），不进仓库。
 val localSigningProps = Properties().apply {
@@ -31,7 +31,7 @@ android {
         applicationId = "com.yue.health"
         minSdk = 26
         targetSdk = 37
-        versionCode = 31
+        versionCode = 32
         versionName = appVersionName
     }
 
@@ -59,6 +59,19 @@ android {
         }
         release {
             // R8 混淆 + 资源压缩：体积从 ~22MB 降到 ~2MB
+            isMinifyEnabled = true
+            isShrinkResources = true
+            signingConfig = signingConfigs.getByName("release")
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+        }
+        // 验收用共存测试版：独立包名 com.yue.health.test、应用名「健康手记（测试）」（见 src/staging/res），
+        // 可与正式版同时安装且数据互不影响；混淆/压缩/签名与 release 完全一致。
+        create("staging") {
+            applicationIdSuffix = ".test"
+            versionNameSuffix = "-test"
             isMinifyEnabled = true
             isShrinkResources = true
             signingConfig = signingConfigs.getByName("release")
@@ -100,7 +113,11 @@ android {
 // APK 统一命名为 HealthNote-<versionName>-android[-debug].apk，版本号自动取 appVersionName。
 androidComponents {
     onVariants { variant ->
-        val suffix = if (variant.buildType == "release") "" else "-debug"
+        val suffix = when (variant.buildType) {
+            "release" -> ""
+            "staging" -> "-test"
+            else -> "-debug"
+        }
         variant.outputs.forEach { output ->
             @Suppress("UNCHECKED_CAST")
             (output as com.android.build.api.variant.impl.VariantOutputImpl).outputFileName.set(

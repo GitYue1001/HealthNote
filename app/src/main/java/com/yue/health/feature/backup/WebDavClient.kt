@@ -13,8 +13,17 @@ data class WebDavConfig(
     val baseUrl: String,
     val username: String,
     val password: String,
-    val dir: String = "HealthNote"
+    val dir: String = "HealthNote",
+    val userAgent: String = ""
 )
+
+/** WebDAV User-Agent 取值：留空（或仅空白）用默认；提供 Zotero 8 预设供服务器校验客户端类型时使用。 */
+object WebDavUserAgents {
+    const val DEFAULT = "HealthNote/1.10"
+    const val ZOTERO_8 = "Zotero/8.0"
+
+    fun resolve(custom: String): String = custom.trim().ifBlank { DEFAULT }
+}
 
 /** 远端备份文件元信息：signature 用 ETag / Last-Modified / 长度组合，用于判断远端是否变化。 */
 data class RemoteMeta(
@@ -93,7 +102,7 @@ class WebDavClient(private val config: WebDavConfig) {
         conn.instanceFollowRedirects = true
         conn.useCaches = false
         authHeader()?.let { conn.setRequestProperty("Authorization", it) }
-        conn.setRequestProperty("User-Agent", "HealthNote/1.10")
+        conn.setRequestProperty("User-Agent", WebDavUserAgents.resolve(config.userAgent))
         headers.forEach { (k, v) -> conn.setRequestProperty(k, v) }
         if (body != null) {
             conn.doOutput = true

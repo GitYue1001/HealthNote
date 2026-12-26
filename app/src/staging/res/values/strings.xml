@@ -1,0 +1,4 @@
+<resources>
+    <!-- staging（共存测试版）专用应用名，与正式版「健康手记」区分 -->
+    <string name="app_name">健康手记（测试）</string>
+</resources>

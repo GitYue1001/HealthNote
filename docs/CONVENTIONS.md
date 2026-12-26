@@ -6,7 +6,7 @@
 
 1. **先方案**：收到需求先读相关代码，给出完整方案 +「最终呈现效果」+ 需要用户决策的点，**不动代码**。
 2. **确认后动手**：用户回「开始」（或明确让你直接改）后才改代码。
-3. **改完验收**：跑单元测试 + 构建 release APK + 装模拟器验证，用 `present_files` 交 APK 给用户实机测试，**不主动提交**。
+3. **改完验收**：跑单元测试 + 构建 release / staging APK + 装模拟器验证，用 `present_files` 同时交 **staging 共存测试版 APK**（必需，可与正式版同时安装）与 release APK 给用户实机测试，**不主动提交**。
 4. **提交/推送听指令**：用户说「提交」才 commit，说「推送」才 push（健康手记推送与提交同批时以用户当次指示为准）。
 
 禁止跳步，禁止「改完顺手 commit / push」。人格常驻 ponytail：最小改动完整解决问题、先找已有实现、不加未被要求的抽象、删优于增、修根因。
@@ -14,9 +14,11 @@
 ## 2. 交付物与版本
 
 - **每次改动后都要提供 APK 供实机测试**（没有改动就给当前最新版），用 `present_files` 给出。
+- **验收必须同时交付共存测试版（staging）**：`com.yue.health.test`、应用名「健康手记（测试）」、同专用 release 签名、与 release 相同的 R8 混淆 / 资源压缩，数据独立空库；可与正式版 `com.yue.health` 并存、互不覆盖。`staging` 与 `debug` 都不可用于替换正式版数据。
 - 统一交付 **release APK**（R8 混淆 + 资源压缩，约 2.35MB；**1.15.1 起用专用 release keystore 签名**，密钥在仓库外 `HealthNote-keys/`，路径 / 口令 / 别名只写在本机 `local.properties`，缺配置构建直接失败；debug 与 release 同签名，可互相覆盖安装且保留数据；证书 SHA-256 `86:9A:02:D0:BA:2E:87:AD:8E:F3:E1:42:E5:95:D5:E4:68:D3:87:A1:09:A1:12:C5:04:B1:A8:FE:BD:9E:84:41`。1.15.0 及更早为旧 debug 签名，首次迁移需导出备份→卸载旧版→安装新包→导入备份）。
 - **APK 按版本命名**（`app/build.gradle.kts` 自动生成，勿手改文件名）：
   - release：`app/build/outputs/apk/release/HealthNote-<versionName>-android.apk`
+  - staging（验收共存测试版）：`app/build/outputs/apk/staging/HealthNote-<versionName>-android-test.apk`
   - debug：`app/build/outputs/apk/debug/HealthNote-<versionName>-android-debug.apk`
 - **版本号规则**：每次交付 `versionCode` +1；`versionName` 按 SemVer：新增功能 / 行为变更升 minor，修复 / 工程调整升 patch。版本号只写在 `app/build.gradle.kts` 的 `appVersionName`，`CHANGELOG.md` 同步一段。
 - 标准构建（同时跑单测）：
@@ -24,14 +26,14 @@
 ```bash
 export JAVA_HOME="C:/Program Files/Android/Android Studio/jbr"
 export ANDROID_HOME="C:/Users/Yue/AppData/Local/Android/Sdk"
-./gradlew :app:testDebugUnitTest :app:assembleRelease --console=plain
+./gradlew :app:testDebugUnitTest :app:assembleRelease :app:assembleStaging --console=plain
 ```
 
 - **发版（GitHub Actions 自动）**：先在 `CHANGELOG.md` 写好对应版本段并提交推送到 `main`，再给该提交打 annotated tag `v<versionName>` 推上去；`.github/workflows/release.yml` 会自动跑单测、构建并校验签名与版本的 release APK、从 `CHANGELOG.md` 提取正文创建 GitHub Release 并附 APK。依赖 4 个仓库 Secrets：`RELEASE_KEYSTORE_BASE64`、`RELEASE_KEYSTORE_PASSWORD`、`RELEASE_KEY_ALIAS`（`healthnote`）、`RELEASE_KEY_PASSWORD`；缺任一、tag 与 `appVersionName` 不一致或证书指纹不符都会直接失败。
 
 ## 3. 测试与数据安全
 
-- **单元测试只增不减**：当前基线 **229 条 JVM 单测**（`CyclePredictor` / `CycleMarkPlanner` / `ReminderTimeResolver` / `BodyModels` / `OpticsModels` 等纯函数）；未通过或数量下降不交包。
+- **单元测试只增不减**：当前基线 **233 条 JVM 单测**（`CyclePredictor` / `CycleMarkPlanner` / `ReminderTimeResolver` / `BodyModels` / `OpticsModels` 等纯函数）；未通过或数量下降不交包。
 - 纯函数 / 校验规则的改动**必须补 JVM 单测**；测试数变化时在交付说明里写实际条数。
 - **模拟器写数据验证前先备份、验后还原**：
   1. 设备固定用 `-s emulator-5554`（本机有两个 adb 设备）。

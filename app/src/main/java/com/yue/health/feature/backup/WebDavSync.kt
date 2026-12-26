@@ -78,7 +78,8 @@ object WebDavSync {
             baseUrl = url,
             username = store.getWebDavUser(),
             password = password,
-            dir = store.getWebDavDir().ifBlank { SettingsStore.DEFAULT_WEBDAV_DIR }
+            dir = store.getWebDavDir().ifBlank { SettingsStore.DEFAULT_WEBDAV_DIR },
+            userAgent = store.getWebDavUa()
         )
     }
 

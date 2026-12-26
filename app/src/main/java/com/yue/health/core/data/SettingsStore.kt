@@ -65,18 +65,20 @@ class SettingsStore(context: Context) {
     suspend fun getWebDavUser(): String = appContext.prefsDataStore.data.first()[WEBDAV_USER] ?: ""
     suspend fun getWebDavPasswordCipherOnce(): String = appContext.prefsDataStore.data.first()[WEBDAV_PASSWORD_CIPHER] ?: ""
     suspend fun getWebDavDir(): String = appContext.prefsDataStore.data.first()[WEBDAV_DIR] ?: DEFAULT_WEBDAV_DIR
+    suspend fun getWebDavUa(): String = appContext.prefsDataStore.data.first()[WEBDAV_UA] ?: ""
     suspend fun isWebDavAutoUpload(): Boolean = appContext.prefsDataStore.data.first()[WEBDAV_AUTO_UPLOAD] ?: true
     suspend fun getWebDavRemoteSig(): String = appContext.prefsDataStore.data.first()[WEBDAV_REMOTE_SIG] ?: ""
     suspend fun getWebDavLastSyncAtOnce(): Long = appContext.prefsDataStore.data.first()[WEBDAV_LAST_SYNC_AT] ?: 0L
     suspend fun getLastLocalChangeAt(): Long = appContext.prefsDataStore.data.first()[LAST_LOCAL_CHANGE_AT] ?: 0L
 
-    suspend fun setWebDavConfig(url: String, user: String, passwordCipher: String?, dir: String, autoUpload: Boolean) {
+    suspend fun setWebDavConfig(url: String, user: String, passwordCipher: String?, dir: String, autoUpload: Boolean, ua: String = "") {
         appContext.prefsDataStore.edit { prefs ->
             prefs[WEBDAV_URL] = url
             prefs[WEBDAV_USER] = user
             if (passwordCipher != null) prefs[WEBDAV_PASSWORD_CIPHER] = passwordCipher
             prefs[WEBDAV_DIR] = dir
             prefs[WEBDAV_AUTO_UPLOAD] = autoUpload
+            prefs[WEBDAV_UA] = ua
         }
     }
 
@@ -112,6 +114,7 @@ class SettingsStore(context: Context) {
         private val WEBDAV_USER = stringPreferencesKey("webdav_user")
         private val WEBDAV_PASSWORD_CIPHER = stringPreferencesKey("webdav_password_cipher")
         private val WEBDAV_DIR = stringPreferencesKey("webdav_dir")
+        private val WEBDAV_UA = stringPreferencesKey("webdav_ua")
         private val WEBDAV_AUTO_UPLOAD = booleanPreferencesKey("webdav_auto_upload")
         private val WEBDAV_LAST_SYNC_AT = longPreferencesKey("webdav_last_sync_at")
         private val WEBDAV_REMOTE_SIG = stringPreferencesKey("webdav_remote_sig")

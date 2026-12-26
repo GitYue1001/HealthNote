@@ -3,6 +3,7 @@ package com.yue.health.feature.backup
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,12 +11,15 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -35,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yue.health.core.data.SettingsStore
@@ -48,7 +53,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.time.LocalDate
-import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Date
 import java.util.Locale
@@ -57,6 +61,7 @@ import java.util.Locale
  * 数据与同步（v1.10.0 起，入口在设置页）：
  * 1) 本地备份压缩包（JSON + PDF）导出 / 导入覆盖恢复；
  * 2) WebDAV 同步（本机密码 Keystore 加密存储，默认开启「修改后自动上传」）。
+ * v1.16.0：服务器设置（含自定义 UA）收进「WebDAV 设置」弹窗，卡片只留入口与同步操作。
  */
 @Composable
 fun DataSyncScreen(onBack: () -> Unit) {
@@ -77,25 +82,20 @@ fun DataSyncScreen(onBack: () -> Unit) {
 
     var url by remember { mutableStateOf("") }
     var user by remember { mutableStateOf("") }
-    var passwordInput by remember { mutableStateOf("") }
     var dir by remember { mutableStateOf(SettingsStore.DEFAULT_WEBDAV_DIR) }
+    var ua by remember { mutableStateOf("") }
     var passwordSaved by remember { mutableStateOf(false) }
+    var showSettings by remember { mutableStateOf(false) }
 
     var pendingZip by remember { mutableStateOf<Uri?>(null) }
     var confirmDownload by remember { mutableStateOf(false) }
     var conflictMessage by remember { mutableStateOf<String?>(null) }
 
-    // 回车顺序：服务器地址 → 用户名 → 密码 → 远程目录
-    val form = rememberFormFocus()
-    val urlForm = form.bindField(0)
-    val userForm = form.bindField(1)
-    val passwordForm = form.bindField(2)
-    val dirForm = form.bindField(3)
-
     LaunchedEffect(Unit) {
         url = store.getWebDavUrl()
         user = store.getWebDavUser()
         dir = store.getWebDavDir()
+        ua = store.getWebDavUa()
         passwordSaved = store.getWebDavPasswordCipherOnce().isNotBlank()
     }
 
@@ -120,33 +120,32 @@ fun DataSyncScreen(onBack: () -> Unit) {
     val openZip = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) pendingZip = uri
     }
-    /** 保存 WebDAV 配置；密码留空表示不修改已有密文。返回 null 成功，否则为错误文案。 */
-    suspend fun persistConfig(): String? {
-        val trimmedUrl = url.trim().trimEnd('/')
-        if (trimmedUrl.isEmpty()) return "请先填写 WebDAV 服务器地址"
-        if (!trimmedUrl.startsWith("http://") && !trimmedUrl.startsWith("https://")) {
-            return "服务器地址需以 http:// 或 https:// 开头"
-        }
+
+    /** 保存 WebDAV 设置弹窗的输入；密码留空表示不修改已有密文。地址非法返回 null。 */
+    suspend fun saveConfig(
+        rawUrl: String, rawUser: String, passwordInput: String, rawDir: String, rawUa: String
+    ): WebDavConfig? {
+        val trimmedUrl = rawUrl.trim().trimEnd('/')
+        if (trimmedUrl.isEmpty()) return null
+        if (!trimmedUrl.startsWith("http://") && !trimmedUrl.startsWith("https://")) return null
         val cipher = if (passwordInput.isNotEmpty()) SecretCrypto.encrypt(passwordInput) else null
-        val cleanedDir = dir.trim().trim('/').ifBlank { SettingsStore.DEFAULT_WEBDAV_DIR }
-        store.setWebDavConfig(trimmedUrl, user.trim(), cipher, cleanedDir, store.isWebDavAutoUpload())
+        val cleanedUser = rawUser.trim()
+        val cleanedDir = rawDir.trim().trim('/').ifBlank { SettingsStore.DEFAULT_WEBDAV_DIR }
+        val cleanedUa = rawUa.trim()
+        store.setWebDavConfig(trimmedUrl, cleanedUser, cipher, cleanedDir, store.isWebDavAutoUpload(), cleanedUa)
         url = trimmedUrl
+        user = cleanedUser
         dir = cleanedDir
-        if (cipher != null) {
-            passwordSaved = true
-            passwordInput = ""
-        }
-        return null
+        ua = cleanedUa
+        if (cipher != null) passwordSaved = true
+        return WebDavConfig(trimmedUrl, cleanedUser, WebDavSync.storedPassword(store), cleanedDir, cleanedUa)
     }
 
     suspend fun currentConfig(): WebDavConfig? {
-        if (persistConfig() != null) return null
-        return WebDavConfig(
-            baseUrl = url,
-            username = user.trim(),
-            password = WebDavSync.storedPassword(store),
-            dir = dir
-        )
+        val trimmedUrl = url.trim().trimEnd('/')
+        if (trimmedUrl.isEmpty()) return null
+        if (!trimmedUrl.startsWith("http://") && !trimmedUrl.startsWith("https://")) return null
+        return WebDavConfig(trimmedUrl, user.trim(), WebDavSync.storedPassword(store), dir, ua)
     }
 
     fun launchOp(block: suspend () -> Unit) {
@@ -239,45 +238,32 @@ fun DataSyncScreen(onBack: () -> Unit) {
                     color = scheme.onSurfaceVariant
                 )
                 Spacer(Modifier.height(6.dp))
-                PlainField(
-                    label = "服务器地址（WebDAV 根地址）",
-                    value = url,
-                    onChange = { url = it },
-                    placeholder = "https://nas.example.com/dav/",
-                    keyboardType = KeyboardType.Uri,
-                    maxLength = 300,
-                    formField = urlForm
-                )
-                Spacer(Modifier.height(4.dp))
-                PlainField(
-                    label = "用户名（可留空）",
-                    value = user,
-                    onChange = { user = it },
-                    maxLength = 100,
-                    formField = userForm
-                )
-                Spacer(Modifier.height(4.dp))
-                PlainField(
-                    label = "密码（可留空）",
-                    value = passwordInput,
-                    onChange = { passwordInput = it },
-                    placeholder = if (passwordSaved) "已加密保存，留空保持不变" else "输入 WebDAV 密码",
-                    supporting = if (passwordSaved) "已用本机 Keystore 加密保存；输入新密码并保存可替换" else null,
-                    keyboardType = KeyboardType.Password,
-                    maxLength = 200,
-                    formField = passwordForm
-                )
-                Spacer(Modifier.height(4.dp))
-                PlainField(
-                    label = "远程目录",
-                    value = dir,
-                    onChange = { dir = it },
-                    placeholder = SettingsStore.DEFAULT_WEBDAV_DIR,
-                    supporting = "会保存在 <服务器地址>/<远程目录>/${WebDavPaths.FILE_NAME}",
-                    maxLength = 100,
-                    formField = dirForm
-                )
-                Spacer(Modifier.height(4.dp))
+                // 服务器设置入口：点击弹出「WebDAV 设置」弹窗
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .clickable { showSettings = true }
+                        .padding(vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("WebDAV 设置", style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            text = url.ifBlank { "未配置服务器" },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = scheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Icon(
+                        imageVector = Icons.Rounded.ChevronRight,
+                        contentDescription = null,
+                        tint = scheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -300,22 +286,8 @@ fun DataSyncScreen(onBack: () -> Unit) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     TextButton(onClick = {
                         launchOp {
-                            val err = persistConfig()
-                            if (err != null) { showResult(false, err); return@launchOp }
-                            val cfg = WebDavConfig(url, user.trim(), WebDavSync.storedPassword(store), dir)
-                            try {
-                                showResult(true, withContext(Dispatchers.IO) { WebDavClient(cfg).testConnection() })
-                            } catch (e: Exception) {
-                                showResult(false, "测试连接失败：${e.message ?: e.javaClass.simpleName}")
-                            }
-                        }
-                    }, enabled = !busy) { Text("保存并测试连接") }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    TextButton(onClick = {
-                        launchOp {
                             val cfg = currentConfig()
-                            if (cfg == null) { showResult(false, "请先填写正确的 WebDAV 服务器地址"); return@launchOp }
+                            if (cfg == null) { showResult(false, "请先在 WebDAV 设置中填写正确的服务器地址"); return@launchOp }
                             when (val o = WebDavSync.uploadNow()) {
                                 is SyncOutcome.Uploaded -> showResult(true, o.message, o.warnings)
                                 is SyncOutcome.Error -> showResult(false, o.message)
@@ -327,7 +299,7 @@ fun DataSyncScreen(onBack: () -> Unit) {
                     TextButton(onClick = {
                         launchOp {
                             val cfg = currentConfig()
-                            if (cfg == null) { showResult(false, "请先填写正确的 WebDAV 服务器地址"); return@launchOp }
+                            if (cfg == null) { showResult(false, "请先在 WebDAV 设置中填写正确的服务器地址"); return@launchOp }
                             when (val o = WebDavSync.syncNow()) {
                                 is SyncOutcome.UpToDate -> showResult(true, o.message)
                                 is SyncOutcome.Uploaded -> showResult(true, o.message, o.warnings)
@@ -362,6 +334,34 @@ fun DataSyncScreen(onBack: () -> Unit) {
         }
     }
 
+    // ---------------- WebDAV 设置弹窗 ----------------
+    if (showSettings) {
+        WebDavSettingsDialog(
+            initialUrl = url,
+            initialUser = user,
+            initialDir = dir,
+            initialUa = ua,
+            passwordSaved = passwordSaved,
+            busy = busy,
+            onDismiss = { if (!busy) showSettings = false },
+            onSaveAndTest = { rawUrl, rawUser, password, rawDir, rawUa ->
+                showSettings = false
+                launchOp {
+                    val cfg = saveConfig(rawUrl, rawUser, password, rawDir, rawUa)
+                    if (cfg == null) {
+                        showResult(false, "请填写以 http:// 或 https:// 开头的 WebDAV 服务器地址")
+                    } else {
+                        try {
+                            showResult(true, withContext(Dispatchers.IO) { WebDavClient(cfg).testConnection() })
+                        } catch (e: Exception) {
+                            showResult(false, "测试连接失败：${e.message ?: e.javaClass.simpleName}")
+                        }
+                    }
+                }
+            }
+        )
+    }
+
     // ---------------- 确认弹窗（锁定时不渲染，解锁后自动继续） ----------------
     if (!locked) {
         pendingZip?.let { uri ->
@@ -392,7 +392,7 @@ fun DataSyncScreen(onBack: () -> Unit) {
                         confirmDownload = false
                         launchOp {
                             val cfg = currentConfig()
-                            if (cfg == null) { showResult(false, "请先填写正确的 WebDAV 服务器地址"); return@launchOp }
+                            if (cfg == null) { showResult(false, "请先在 WebDAV 设置中填写正确的服务器地址"); return@launchOp }
                             when (val o = WebDavSync.downloadNow()) {
                                 is SyncOutcome.Downloaded -> showResult(true, o.message, o.warnings)
                                 is SyncOutcome.Error -> showResult(false, o.message)
@@ -437,4 +437,122 @@ fun DataSyncScreen(onBack: () -> Unit) {
             )
         }
     }
+}
+
+/** 「WebDAV 设置」弹窗：服务器地址 / 用户名 / 密码 / 远程目录 / User-Agent（可留空或一键填 Zotero 8）。 */
+@Composable
+private fun WebDavSettingsDialog(
+    initialUrl: String,
+    initialUser: String,
+    initialDir: String,
+    initialUa: String,
+    passwordSaved: Boolean,
+    busy: Boolean,
+    onDismiss: () -> Unit,
+    onSaveAndTest: (url: String, user: String, password: String, dir: String, ua: String) -> Unit
+) {
+    val scheme = MaterialTheme.colorScheme
+    var url by remember { mutableStateOf(initialUrl) }
+    var user by remember { mutableStateOf(initialUser) }
+    var password by remember { mutableStateOf("") }
+    var dir by remember { mutableStateOf(initialDir) }
+    var ua by remember { mutableStateOf(initialUa) }
+    var urlError by remember { mutableStateOf<String?>(null) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("WebDAV 设置") },
+        text = {
+            // 回车顺序：服务器地址 → 用户名 → 密码 → 远程目录 → User-Agent（控制器在窗口内容内创建）
+            val form = rememberFormFocus()
+            val urlForm = form.bindField(0)
+            val userForm = form.bindField(1)
+            val passwordForm = form.bindField(2)
+            val dirForm = form.bindField(3)
+            val uaForm = form.bindField(4)
+            Column(
+                modifier = Modifier
+                    .imePadding()
+                    .verticalScroll(rememberScrollState())
+            ) {
+                PlainField(
+                    label = "服务器地址（WebDAV 根地址）",
+                    value = url,
+                    onChange = { url = it; urlError = null },
+                    placeholder = "https://nas.example.com/dav/",
+                    error = urlError,
+                    keyboardType = KeyboardType.Uri,
+                    maxLength = 300,
+                    formField = urlForm
+                )
+                Spacer(Modifier.height(4.dp))
+                PlainField(
+                    label = "用户名（可留空）",
+                    value = user,
+                    onChange = { user = it },
+                    maxLength = 100,
+                    formField = userForm
+                )
+                Spacer(Modifier.height(4.dp))
+                PlainField(
+                    label = "密码（可留空）",
+                    value = password,
+                    onChange = { password = it },
+                    placeholder = if (passwordSaved) "已加密保存，留空保持不变" else "输入 WebDAV 密码",
+                    supporting = if (passwordSaved) "已用本机 Keystore 加密保存；输入新密码并保存可替换" else null,
+                    keyboardType = KeyboardType.Password,
+                    maxLength = 200,
+                    formField = passwordForm
+                )
+                Spacer(Modifier.height(4.dp))
+                PlainField(
+                    label = "远程目录",
+                    value = dir,
+                    onChange = { dir = it },
+                    placeholder = SettingsStore.DEFAULT_WEBDAV_DIR,
+                    supporting = "会保存在 <服务器地址>/<远程目录>/${WebDavPaths.FILE_NAME}",
+                    maxLength = 100,
+                    formField = dirForm
+                )
+                Spacer(Modifier.height(4.dp))
+                PlainField(
+                    label = "User-Agent（UA，可留空）",
+                    value = ua,
+                    onChange = { ua = it },
+                    placeholder = "留空使用默认 ${WebDavUserAgents.DEFAULT}",
+                    maxLength = 300,
+                    formField = uaForm
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "部分网盘会校验客户端类型",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = scheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(onClick = { ua = WebDavUserAgents.ZOTERO_8 }) { Text("Zotero 8") }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = !busy, onClick = {
+                val trimmedUrl = url.trim().trimEnd('/')
+                urlError = when {
+                    trimmedUrl.isEmpty() -> "请先填写 WebDAV 服务器地址"
+                    !trimmedUrl.startsWith("http://") && !trimmedUrl.startsWith("https://") ->
+                        "服务器地址需以 http:// 或 https:// 开头"
+                    else -> null
+                }
+                if (urlError == null) {
+                    onSaveAndTest(trimmedUrl, user.trim(), password, dir, ua)
+                }
+            }) { Text("保存并测试连接") }
+        },
+        dismissButton = {
+            TextButton(enabled = !busy, onClick = onDismiss) { Text("取消") }
+        }
+    )
 }
