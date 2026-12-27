@@ -40,11 +40,16 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
@@ -53,6 +58,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.yue.health.core.data.NavBarConfig
 import com.yue.health.core.design.BodyTeal
 import com.yue.health.core.design.HealthCard
 import com.yue.health.core.design.LabPurple
@@ -77,9 +83,10 @@ import com.yue.health.feature.optics.ExamListScreen
 import com.yue.health.feature.optics.GlassesEditScreen
 import com.yue.health.feature.optics.GlassesListScreen
 import com.yue.health.feature.optics.OpticsScreen
+import com.yue.health.feature.settings.NavBarSettingsScreen
 import com.yue.health.feature.settings.SettingsScreen
 
-/** 底部 4 个 Tab，顺序：身体 / 经期 / 眼镜 / 体检，默认进「身体」。 */
+/** 底部 5 个 Tab 的默认顺序：身体 / 经期 / 眼镜 / 体检 / 药品，用户可在「设置 → 导航栏」里排序与隐藏（v1.17.0）。 */
 enum class HealthTab(
     val route: String,
     val label: String,
@@ -94,6 +101,7 @@ enum class HealthTab(
 }
 
 private const val ROUTE_SETTINGS = "settings"
+private const val ROUTE_NAV_SETTINGS = "settings/nav"
 private const val ROUTE_DATA_SYNC = "settings/data"
 private const val ROUTE_BODY_TREND = "body/trend/{fieldId}"
 private const val ROUTE_BODY_FIELDS = "body/fields"
@@ -174,10 +182,34 @@ private object PageTransitions {
 /** [openCycleTabSignal] 递增时切到经期 Tab（例如点击经期提醒通知）。 */
 @Composable
 fun AppRoot(openCycleTabSignal: Int = 0) {
+    val context = LocalContext.current
+    val store = remember { (context.applicationContext as HealthApp).settingsStore }
+    // 先等底栏配置读完再渲染 NavHost：避免首帧停在默认 Tab 再跳走，也让 startDestination 取第一个可见标签。
+    val navConfig by store.navBarConfig.collectAsStateWithLifecycle(initialValue = null)
+    val config = navConfig ?: run {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+        )
+        return
+    }
+    AppRootContent(openCycleTabSignal = openCycleTabSignal, navConfig = config)
+}
+
+@Composable
+private fun AppRootContent(openCycleTabSignal: Int, navConfig: NavBarConfig) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
-    val showBottomBar = HealthTab.entries.any { it.route == currentRoute }
+    val tabRoutes = remember { HealthTab.entries.map { it.route }.toSet() }
+    val visibleTabs = remember(navConfig) {
+        navConfig.visible.mapNotNull { route -> HealthTab.entries.firstOrNull { it.route == route } }
+    }
+    val visibleRoutes = remember(visibleTabs) { visibleTabs.map { it.route } }
+    val showBottomBar = currentRoute != null && currentRoute in tabRoutes
+    // 启动页取首次加载时第一个可见标签并固定：之后用户调整顺序不会重建 NavHost 导航图（不会丢返回栈）。
+    val startDestination = remember { visibleTabs.first().route }
 
     fun selectTab(tab: HealthTab) {
         navController.navigate(tab.route) {
@@ -193,11 +225,35 @@ fun AppRoot(openCycleTabSignal: Int = 0) {
         if (openCycleTabSignal > 0) selectTab(HealthTab.CYCLE)
     }
 
+    // 留在哪个 Tab 上（离开 Tab 进设置页时也记住），用于配置变更后判断返回时是否要跳走。
+    var lastTabRoute by remember { mutableStateOf<String?>(null) }
+    var redirectOnReturn by remember { mutableStateOf(false) }
+    val currentTabRoute = currentRoute?.takeIf { it in tabRoutes }
+    LaunchedEffect(currentTabRoute) {
+        if (currentTabRoute != null) {
+            lastTabRoute = currentTabRoute
+            if (redirectOnReturn) {
+                redirectOnReturn = false
+                // 返回后发现原 Tab 已被隐藏：切到第一个可见标签（通知深链临时打开的隐藏 Tab 不受影响）。
+                if (currentTabRoute !in visibleRoutes) selectTab(visibleTabs.first())
+            }
+        }
+    }
+    LaunchedEffect(navConfig) {
+        if (currentTabRoute == null) {
+            // 配置在设置页里被修改：记录返回时是否需要重定向
+            redirectOnReturn = lastTabRoute != null && lastTabRoute !in visibleRoutes
+        } else if (currentTabRoute !in visibleRoutes) {
+            selectTab(visibleTabs.first())
+        }
+    }
+
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
             if (showBottomBar) {
                 HealthBottomBar(
+                    tabs = visibleTabs,
                     currentRoute = currentRoute,
                     onSelect = ::selectTab
                 )
@@ -206,7 +262,7 @@ fun AppRoot(openCycleTabSignal: Int = 0) {
     ) { innerPadding ->
         NavHost(
             navController = navController,
-            startDestination = HealthTab.BODY.route,
+            startDestination = startDestination,
             modifier = Modifier.padding(innerPadding),
             enterTransition = PageTransitions.enter,
             exitTransition = PageTransitions.exit,
@@ -366,8 +422,14 @@ fun AppRoot(openCycleTabSignal: Int = 0) {
                     SettingsScreen(
                         onBack = { navController.popBackStack() },
                         onOpenCycleSettings = { navController.navigate(ROUTE_CYCLE_SETTINGS) { launchSingleTop = true } },
-                        onOpenDataSync = { navController.navigate(ROUTE_DATA_SYNC) { launchSingleTop = true } }
+                        onOpenDataSync = { navController.navigate(ROUTE_DATA_SYNC) { launchSingleTop = true } },
+                        onOpenNavBar = { navController.navigate(ROUTE_NAV_SETTINGS) { launchSingleTop = true } }
                     )
+                }
+            }
+            composable(ROUTE_NAV_SETTINGS) {
+                PageSurface {
+                    NavBarSettingsScreen(onBack = { navController.popBackStack() })
                 }
             }
             composable(ROUTE_DATA_SYNC) {
@@ -448,6 +510,7 @@ private fun PageSurface(content: @Composable () -> Unit) {
 
 @Composable
 private fun HealthBottomBar(
+    tabs: List<HealthTab>,
     currentRoute: String?,
     onSelect: (HealthTab) -> Unit
 ) {
@@ -458,7 +521,7 @@ private fun HealthBottomBar(
             containerColor = scheme.surface,
             tonalElevation = 0.dp
         ) {
-            HealthTab.entries.forEach { tab ->
+            tabs.forEach { tab ->
                 val selected = currentRoute == tab.route
                 NavigationBarItem(
                     selected = selected,

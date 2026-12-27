@@ -38,6 +38,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.yue.health.HealthTab
+import com.yue.health.core.data.NavBarConfig
 import com.yue.health.core.data.SettingsStore
 import com.yue.health.core.design.HealthCard
 import com.yue.health.feature.lock.AppLock
@@ -51,7 +53,8 @@ import kotlinx.coroutines.launch
 fun SettingsScreen(
     onBack: () -> Unit,
     onOpenCycleSettings: () -> Unit,
-    onOpenDataSync: () -> Unit
+    onOpenDataSync: () -> Unit,
+    onOpenNavBar: () -> Unit
 ) {
     val context = LocalContext.current
     val versionName = remember {
@@ -65,6 +68,13 @@ fun SettingsScreen(
     var medDays by remember { mutableIntStateOf(SettingsStore.DEFAULT_MED_REMIND_DAYS) }
     val scope = rememberCoroutineScope()
     val lockEnabled by AppLock.enabled.collectAsStateWithLifecycle()
+    val navConfig by store.navBarConfig.collectAsStateWithLifecycle(initialValue = NavBarConfig.DEFAULT)
+    val navSummary = remember(navConfig) {
+        val labels = HealthTab.entries.associate { it.route to it.label }
+        val shown = navConfig.visible.mapNotNull { labels[it] }.joinToString("、")
+        val hidden = navConfig.order.filter { it in navConfig.hidden }.mapNotNull { labels[it] }
+        if (hidden.isEmpty()) shown else "$shown · 已隐藏：${hidden.joinToString("、")}"
+    }
     val biometricOn by AppLock.biometricEnabled.collectAsStateWithLifecycle()
     val biometricAvailable = remember { canUseBiometric(context) }
     var showSetFirstPin by remember { mutableStateOf(false) }
@@ -161,6 +171,17 @@ fun SettingsScreen(
                         ) { Text("+5") }
                     }
                 }
+            }
+
+            HealthCard {
+                Text(text = "导航栏", style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(4.dp))
+                ActionRow(label = "底栏标签与顺序", enabled = true, onClick = onOpenNavBar)
+                Text(
+                    text = navSummary,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = scheme.onSurfaceVariant
+                )
             }
 
             HealthCard {

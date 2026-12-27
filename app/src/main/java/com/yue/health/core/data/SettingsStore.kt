@@ -102,6 +102,20 @@ class SettingsStore(context: Context) {
         appContext.prefsDataStore.edit { it[LAST_LOCAL_CHANGE_AT] = at }
     }
 
+    // ---------------- 底栏标签自定义（v1.17.0） ----------------
+
+    /** 底栏标签顺序与隐藏配置（缺省 / 损坏时自动回退为默认全显示）。 */
+    val navBarConfig: Flow<NavBarConfig> = appContext.prefsDataStore.data.map { prefs ->
+        NavBarConfig.parse(prefs[NAV_BAR_ORDER], prefs[NAV_BAR_HIDDEN])
+    }
+
+    suspend fun saveNavBarConfig(config: NavBarConfig) {
+        appContext.prefsDataStore.edit { prefs ->
+            prefs[NAV_BAR_ORDER] = config.order.joinToString(",")
+            prefs[NAV_BAR_HIDDEN] = config.hidden.joinToString(",")
+        }
+    }
+
     companion object {
         const val DEFAULT_STEP_GOAL = 8000
         const val DEFAULT_MED_REMIND_DAYS = 30
@@ -120,5 +134,7 @@ class SettingsStore(context: Context) {
         private val WEBDAV_REMOTE_SIG = stringPreferencesKey("webdav_remote_sig")
         private val WEBDAV_LAST_ERROR = stringPreferencesKey("webdav_last_error")
         private val LAST_LOCAL_CHANGE_AT = longPreferencesKey("last_local_change_at")
+        private val NAV_BAR_ORDER = stringPreferencesKey("nav_bar_order")
+        private val NAV_BAR_HIDDEN = stringPreferencesKey("nav_bar_hidden")
     }
 }
