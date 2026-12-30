@@ -291,6 +291,7 @@ fun CycleScreen(
                 val hintText: String? = when (decision) {
                     is MarkDecision.Start -> decision.hint
                     is MarkDecision.End -> decision.hint
+                    is MarkDecision.Cancel -> decision.hint
                     is MarkDecision.Blocked -> decision.reason
                 }
                 if (hintText != null) {
@@ -323,6 +324,7 @@ fun CycleScreen(
                             when (val d = decision) {
                                 is MarkDecision.Start -> vm.markStart(selectedDate, d.endDate)
                                 is MarkDecision.End -> vm.markEnd(d.recordId, selectedDate)
+                                is MarkDecision.Cancel -> vm.deleteRecord(d.recordId)
                                 is MarkDecision.Blocked -> Unit
                             }
                         }

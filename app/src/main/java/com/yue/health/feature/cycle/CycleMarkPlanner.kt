@@ -32,6 +32,15 @@ sealed interface MarkDecision {
         override val actionLabel: String = "标记结束"
     }
 
+    /** 取消标记：删除该条记录（仅进行中的经期在选中开始日时提供）。 */
+    data class Cancel(
+        val recordId: Long,
+        val startDate: LocalDate,
+        override val hint: String?
+    ) : MarkDecision {
+        override val actionLabel: String = "取消标记"
+    }
+
     /** 不可操作：按钮置灰并给出原因。 */
     data class Blocked(
         override val actionLabel: String,
@@ -71,12 +80,19 @@ object CycleMarkPlanner {
             if (selected > today) {
                 return MarkDecision.Blocked("标记结束", "不能标记未来的日期")
             }
-            val hint = if (selected == ongoing.startDate) {
-                "将把 ${ongoing.startDate.fmtMd()} 的经期记为 1 天"
-            } else {
-                "将把进行中的经期结束日设为 ${selected.fmtMd()}"
+            if (selected == ongoing.startDate) {
+                return MarkDecision.Cancel(
+                    recordId = ongoing.id,
+                    startDate = ongoing.startDate,
+                    hint = "将取消 ${ongoing.startDate.fmtMd()} 开始的经期标记"
+                )
             }
-            return MarkDecision.End(ongoing.id, ongoing.startDate, selected, hint)
+            return MarkDecision.End(
+                ongoing.id,
+                ongoing.startDate,
+                selected,
+                "将把进行中的经期结束日设为 ${selected.fmtMd()}"
+            )
         }
 
         // 无进行中记录：所选日期落在某条已结束记录的「可调整结束日」区间内 → 修改该记录的结束日。

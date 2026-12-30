@@ -8,7 +8,7 @@ plugins {
 }
 
 /** 版本号唯一来源：每次交付 versionCode +1，versionName 按 SemVer 递增。 */
-val appVersionName = "1.17.0"
+val appVersionName = "1.17.1"
 
 // 专用 release 签名密钥：路径与口令只放本机 local.properties（gitignore），不进仓库。
 val localSigningProps = Properties().apply {
@@ -31,7 +31,7 @@ android {
         applicationId = "com.yue.health"
         minSdk = 26
         targetSdk = 37
-        versionCode = 33
+        versionCode = 34
         versionName = appVersionName
     }
 

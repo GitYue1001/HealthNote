@@ -63,13 +63,15 @@ class CycleMarkPlannerTest {
     }
 
     @Test
-    fun ongoing_selectedOnStartDay_oneDayPeriod() {
+    fun ongoing_selectedOnStartDay_cancelsMark() {
         val records = listOf(rec(1, "2026-12-10", null))
         val decision = CycleMarkPlanner.decide(records, d("2026-12-10"), today, 5)
-        assertTrue(decision is MarkDecision.End)
-        decision as MarkDecision.End
-        assertEquals(d("2026-12-10"), decision.newEnd)
-        assertTrue(decision.hint!!.contains("1 天"))
+        assertTrue(decision is MarkDecision.Cancel)
+        decision as MarkDecision.Cancel
+        assertEquals(1L, decision.recordId)
+        assertEquals(d("2026-12-10"), decision.startDate)
+        assertEquals("取消标记", decision.actionLabel)
+        assertEquals("将取消 12-10 开始的经期标记", decision.hint)
     }
 
     @Test
@@ -101,6 +103,24 @@ class CycleMarkPlannerTest {
         decision as MarkDecision.Blocked
         assertEquals("标记结束", decision.actionLabel)
         assertTrue(decision.reason.contains("已是"))
+    }
+
+    @Test
+    fun endedRecord_selectedAtStartDay_stillMarksEndOneDay() {
+        val records = listOf(rec(1, "2026-12-01", "2026-12-05"))
+        val decision = CycleMarkPlanner.decide(records, d("2026-12-01"), today, 5)
+        assertTrue(decision is MarkDecision.End)
+        decision as MarkDecision.End
+        assertEquals(1L, decision.recordId)
+        assertEquals(d("2026-12-01"), decision.newEnd)
+    }
+
+    @Test
+    fun endedOneDayRecord_selectedAtStartDay_stillBlocked() {
+        val records = listOf(rec(1, "2026-12-01", "2026-12-01"))
+        val decision = CycleMarkPlanner.decide(records, d("2026-12-01"), today, 5)
+        assertTrue(decision is MarkDecision.Blocked)
+        assertTrue((decision as MarkDecision.Blocked).reason.contains("已是"))
     }
 
     // ---------- 无进行中记录：新建 ----------
