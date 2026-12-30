@@ -2,6 +2,8 @@
 
 无账号、默认纯本地的个人健康记录 App（仅在你主动使用 WebDAV 同步或导出功能时联网 / 写出文件）。需求与设计以 [`docs/健康管理App-需求与实现方案.md`](docs/健康管理App-需求与实现方案.md) 为准；交付与协作约定以 [`docs/CONVENTIONS.md`](docs/CONVENTIONS.md) 为准，版本记录见 [`CHANGELOG.md`](CHANGELOG.md)。
 
+> **在全新电脑上克隆仓库接手维护？** 先读 [`docs/MAINTAINER_GUIDE.md`](docs/MAINTAINER_GUIDE.md)：环境安装、签名密钥配置、构建 / 运行 / 测试、配置与密钥、目录与模块职责、数据与外部依赖、发版流程、排查表、已知限制与「待补充」事项。
+
 - 包名：`com.yue.health`　应用名：健康手记　当前版本：1.17.1（versionCode 34）
 - 技术栈：Kotlin 2.4.21 / Jetpack Compose Material 3 / Navigation Compose / Room 2.8.5（KSP）/ DataStore Preferences
 - AGP 9.5.3 + Gradle 9.9.3，minSdk 26 / targetSdk 37 / compileSdk 37.1
@@ -9,9 +11,11 @@
 
 ## 构建
 
+前置条件（详见 [`docs/MAINTAINER_GUIDE.md`](docs/MAINTAINER_GUIDE.md) §2–3）：JDK 21（CI 使用 Temurin 21，字节码目标 17）、Android SDK（`platforms;android-37.1`、`build-tools;37.0.0`、`platform-tools`）；并在仓库根目录的 `local.properties`（gitignore）配置专用 release 签名 `healthnote.release.storeFile` / `.storePassword` / `.keyAlias` / `.keyPassword`，缺配置时任何构建与单测都会直接失败（密钥不在仓库内，需向原维护者获取）。
+
 ```bash
-export JAVA_HOME="C:/Program Files/Android/Android Studio/jbr"
-export ANDROID_HOME="C:/Users/Yue/AppData/Local/Android/Sdk"
+export JAVA_HOME="C:/Program Files/Android/Android Studio/jbr"   # 按本机修改
+export ANDROID_HOME="C:/Users/Yue/AppData/Local/Android/Sdk"      # 按本机修改（原维护者路径示例）
 export PATH="$JAVA_HOME/bin:$PATH"
 ./gradlew :app:assembleDebug
 ./gradlew :app:assembleRelease
