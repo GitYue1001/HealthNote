@@ -97,7 +97,7 @@ fun MedScreen(
                 value = query,
                 onValueChange = vm::setQuery,
                 modifier = Modifier.fillMaxWidth(),
-                placeholder = { Text("搜索药名 / 通用名 / 病症用途", style = MaterialTheme.typography.bodyMedium) },
+                placeholder = { Text("搜索药名 / 通用名 / 用途 / 用量", style = MaterialTheme.typography.bodyMedium) },
                 leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
                 singleLine = true,
                 shape = RoundedCornerShape(14.dp),
@@ -259,13 +259,7 @@ private fun MedBoxCard(entry: MedBoxEntry, onClick: () -> Unit) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(med.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(4.dp))
-                val subtitle = buildString {
-                    if (med.dosageForm.isNotBlank()) append(med.dosageForm)
-                    if (med.usageDesc.isNotBlank()) {
-                        if (isNotEmpty()) append(" · ")
-                        append(med.usageDesc)
-                    }
-                }
+                val subtitle = medicationSummary(med)
                 if (subtitle.isNotBlank()) {
                     Text(subtitle, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Spacer(Modifier.height(3.dp))

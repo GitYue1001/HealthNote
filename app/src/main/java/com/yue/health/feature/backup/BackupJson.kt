@@ -174,8 +174,8 @@ object BackupJson {
                 put("id", m.id)
                 put("name", m.name)
                 put("genericName", m.genericName)
-                put("brandName", m.brandName)
                 put("usageDesc", m.usageDesc)
+                put("dosage", m.dosage)
                 put("dosageForm", m.dosageForm)
                 put("note", m.note)
                 put("createdAt", m.createdAt)
@@ -388,8 +388,9 @@ object BackupJson {
                     id = o.l("id"),
                     name = o.s("name"),
                     genericName = o.s("genericName"),
-                    brandName = o.s("brandName"),
                     usageDesc = o.s("usageDesc"),
+                    // 1.18.0 起用 dosage；旧备份没有该字段时按空处理，旧备份里的 brandName（已删除）自动忽略
+                    dosage = o.s("dosage"),
                     dosageForm = o.s("dosageForm"),
                     note = o.s("note"),
                     createdAt = o.l("createdAt"),

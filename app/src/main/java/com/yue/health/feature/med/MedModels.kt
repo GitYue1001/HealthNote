@@ -12,8 +12,10 @@ data class Medication(
     val id: Long,
     val name: String,
     val genericName: String,
-    val brandName: String,
+    /** 用途（如「细菌感染」）。 */
     val usageDesc: String,
+    /** 用量（如「每次 1 粒，每日 3 次」）。 */
+    val dosage: String,
     val dosageForm: String,
     val note: String
 )
@@ -174,7 +176,16 @@ fun expiryNoticeText(name: String, expiry: LocalDate, today: LocalDate): String 
 }
 
 /**
- * 过敏原与药物信息的简单字符串匹配：过敏原文本与「药名 + 通用名 + 商品名 + 病症用途」
+ * 列表 / 详情顶栏副标题：用途 · 用量（不显示剂型）；两者都空返回空串。
+ */
+fun medicationSummary(med: Medication): String = medicationSummary(med.usageDesc, med.dosage)
+
+/** 用途 · 用量 拼接（1.18.0）：任一为空只显示另一个，都空返回空串。 */
+fun medicationSummary(usageDesc: String, dosage: String): String =
+    listOf(usageDesc.trim(), dosage.trim()).filter { it.isNotEmpty() }.joinToString(" · ")
+
+/**
+ * 过敏原与药物信息的简单字符串匹配：过敏原文本与「药名 + 通用名 + 用途」
  * 做双向包含（两边各取小写、去空白），任一命中即返回该过敏原；不做医学判断。
  */
 fun matchAllergens(nameParts: List<String>, allergens: List<String>): List<String> {
@@ -189,8 +200,8 @@ fun matchAllergens(nameParts: List<String>, allergens: List<String>): List<Strin
 // ---------------- 实体映射 ----------------
 
 internal fun MedicationEntity.toDomain() = Medication(
-    id = id, name = name, genericName = genericName, brandName = brandName,
-    usageDesc = usageDesc, dosageForm = dosageForm, note = note
+    id = id, name = name, genericName = genericName,
+    usageDesc = usageDesc, dosage = dosage, dosageForm = dosageForm, note = note
 )
 
 internal fun MedicationBatchEntity.toDomain() = MedicationBatch(

@@ -24,7 +24,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         AllergyRecordEntity::class,
         MedicationLogEntity::class
     ],
-    version = 7,
+    version = 8,
     exportSchema = false
 )
 abstract class HealthDatabase : RoomDatabase() {
@@ -137,8 +137,8 @@ abstract class HealthDatabase : RoomDatabase() {
                 `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
                 `name` TEXT NOT NULL,
                 `genericName` TEXT NOT NULL,
-                `brandName` TEXT NOT NULL,
                 `usageDesc` TEXT NOT NULL,
+                `dosage` TEXT NOT NULL,
                 `dosageForm` TEXT NOT NULL,
                 `note` TEXT NOT NULL,
                 `createdAt` INTEGER NOT NULL,
@@ -188,6 +188,50 @@ abstract class HealthDatabase : RoomDatabase() {
                 FOREIGN KEY(`medicationId`) REFERENCES `t_medication`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
             )
         """.trimIndent()
+
+        /**
+         * v7 → v8：药品字段调整（1.18.0）——删除商品名 brandName，新增用量 dosage（老数据为空串）。
+         * 因 t_medication 被子表（批次 / 用药日志）外键级联引用，SQLite 删列需要重建父表；
+         * 先暂存两张子表数据 → 重建药物表 → 删除旧子表与旧药物表 → 重建子表并回填 → 补回索引，
+         * 避免 DROP 父表时把批次与用药日志一起级联删掉。已在本机 SQLite（外键开启）验证。
+         */
+        val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS `t_medication_new` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `name` TEXT NOT NULL,
+                        `genericName` TEXT NOT NULL,
+                        `usageDesc` TEXT NOT NULL,
+                        `dosage` TEXT NOT NULL,
+                        `dosageForm` TEXT NOT NULL,
+                        `note` TEXT NOT NULL,
+                        `createdAt` INTEGER NOT NULL,
+                        `updatedAt` INTEGER NOT NULL
+                    )
+                """.trimIndent())
+                db.execSQL("""
+                    INSERT INTO `t_medication_new`
+                    (`id`, `name`, `genericName`, `usageDesc`, `dosage`, `dosageForm`, `note`, `createdAt`, `updatedAt`)
+                    SELECT `id`, `name`, `genericName`, `usageDesc`, '', `dosageForm`, `note`, `createdAt`, `updatedAt`
+                    FROM `t_medication`
+                """.trimIndent())
+                db.execSQL("CREATE TABLE `t_medication_batch_tmp` AS SELECT * FROM `t_medication_batch`")
+                db.execSQL("CREATE TABLE `t_medication_log_tmp` AS SELECT * FROM `t_medication_log`")
+                db.execSQL("DROP TABLE `t_medication_batch`")
+                db.execSQL("DROP TABLE `t_medication_log`")
+                db.execSQL("DROP TABLE `t_medication`")
+                db.execSQL("ALTER TABLE `t_medication_new` RENAME TO `t_medication`")
+                db.execSQL(CREATE_MEDICATION_BATCH_SQL)
+                db.execSQL("INSERT INTO `t_medication_batch` SELECT * FROM `t_medication_batch_tmp`")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_t_medication_batch_medicationId` ON `t_medication_batch` (`medicationId`)")
+                db.execSQL(CREATE_MEDICATION_LOG_SQL)
+                db.execSQL("INSERT INTO `t_medication_log` SELECT * FROM `t_medication_log_tmp`")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_t_medication_log_medicationId_takenAt` ON `t_medication_log` (`medicationId`, `takenAt`)")
+                db.execSQL("DROP TABLE `t_medication_batch_tmp`")
+                db.execSQL("DROP TABLE `t_medication_log_tmp`")
+            }
+        }
 
         /**
          * v6 → v7：眼镜新增镜框尺寸列 frameParams（1.13.0），如 52□18-145；老数据为 NULL。
@@ -300,7 +344,7 @@ abstract class HealthDatabase : RoomDatabase() {
                     HealthDatabase::class.java,
                     "health.db"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
                     .addCallback(seedCallback)
                     .build()
                     .also { instance = it }

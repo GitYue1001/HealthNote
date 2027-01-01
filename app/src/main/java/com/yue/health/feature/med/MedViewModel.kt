@@ -57,8 +57,8 @@ class MedViewModel(application: Application) : AndroidViewModel(application) {
 
     // ---- 药物与批次 ----
 
-    fun saveMedication(id: Long, name: String, genericName: String, brandName: String, usageDesc: String, dosageForm: String, note: String, onDone: (Long) -> Unit = {}) {
-        viewModelScope.launch { onDone(repo.saveMedication(id, name, genericName, brandName, usageDesc, dosageForm, note)) }
+    fun saveMedication(id: Long, name: String, genericName: String, usageDesc: String, dosage: String, dosageForm: String, note: String, onDone: (Long) -> Unit = {}) {
+        viewModelScope.launch { onDone(repo.saveMedication(id, name, genericName, usageDesc, dosage, dosageForm, note)) }
     }
 
     fun deleteMedication(id: Long) {
@@ -89,8 +89,8 @@ class MedViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /** 录入药物时的过敏原匹配提示（命中返回过敏原文本列表）。 */
-    fun matchAllergensFor(name: String, genericName: String, brandName: String, usageDesc: String): List<String> =
-        matchAllergens(listOf(name, genericName, brandName, usageDesc), allergies.value.map { it.allergen })
+    fun matchAllergensFor(name: String, genericName: String, usageDesc: String): List<String> =
+        matchAllergens(listOf(name, genericName, usageDesc), allergies.value.map { it.allergen })
 
     // ---- 用药日志 ----
 

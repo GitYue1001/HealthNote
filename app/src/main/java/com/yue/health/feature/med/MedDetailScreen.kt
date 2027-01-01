@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
@@ -92,15 +93,7 @@ fun MedDetailScreen(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                val subtitle = buildString {
-                    if (medication != null) {
-                        if (medication.dosageForm.isNotBlank()) append(medication.dosageForm)
-                        if (medication.usageDesc.isNotBlank()) {
-                            if (isNotEmpty()) append(" · ")
-                            append(medication.usageDesc)
-                        }
-                    }
-                }
+                val subtitle = medication?.let { medicationSummary(it) }.orEmpty()
                 if (subtitle.isNotBlank()) {
                     Text(subtitle, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
                 }
@@ -116,6 +109,11 @@ fun MedDetailScreen(
             modifier = Modifier.weight(1f),
             contentPadding = PaddingValues(bottom = 12.dp)
         ) {
+            item {
+                if (medication != null) {
+                    MedInfoCard(medication)
+                }
+            }
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     InkPillButton(text = "记一次", onClick = { loggingDose = true }, modifier = Modifier.weight(1f))
@@ -278,6 +276,41 @@ fun MedDetailScreen(
                 }) { Text("记录") }
             },
             dismissButton = { TextButton(onClick = { loggingDose = false }) { Text("取消") } }
+        )
+    }
+}
+
+/** 药物信息卡（1.18.0）：显示在「记一次 / 添加批次」上方；标签与内容垂直居中，未填写显示灰色占位。 */
+@Composable
+private fun MedInfoCard(med: Medication) {
+    HealthCard(contentPadding = PaddingValues(16.dp)) {
+        Text("药物信息", style = MaterialTheme.typography.labelLarge, color = MedAmber)
+        Spacer(Modifier.height(8.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            MedInfoRow("通用名", med.genericName)
+            MedInfoRow("用途", med.usageDesc)
+            MedInfoRow("用量", med.dosage)
+            MedInfoRow("剂型", med.dosageForm)
+            MedInfoRow("备注", med.note)
+        }
+    }
+}
+
+@Composable
+private fun MedInfoRow(label: String, value: String) {
+    val scheme = MaterialTheme.colorScheme
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodySmall,
+            color = scheme.onSurfaceVariant,
+            modifier = Modifier.width(56.dp)
+        )
+        Text(
+            text = value.ifBlank { "未填写" },
+            style = MaterialTheme.typography.bodyMedium,
+            color = if (value.isBlank()) scheme.onSurfaceVariant.copy(alpha = 0.6f) else scheme.onSurface,
+            modifier = Modifier.weight(1f)
         )
     }
 }

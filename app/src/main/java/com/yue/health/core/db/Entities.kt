@@ -239,9 +239,10 @@ data class MedicationEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val name: String,
     val genericName: String = "",
-    val brandName: String = "",
-    /** 病症用途（如「细菌感染」），用于搜索与过敏原匹配。 */
+    /** 用途（如「细菌感染」），用于搜索与过敏原匹配。 */
     val usageDesc: String = "",
+    /** 用量（如「每次 1 粒，每日 3 次」），用于列表小字、详情与搜索（1.18.0）。 */
+    val dosage: String = "",
     /** 片剂 / 胶囊 / 颗粒 / 液体 / 外用 / 其他 */
     val dosageForm: String = "",
     val note: String = "",

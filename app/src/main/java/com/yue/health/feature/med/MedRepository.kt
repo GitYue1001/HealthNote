@@ -54,26 +54,26 @@ class MedRepository(context: Context) {
     fun observeLogs(medicationId: Long): Flow<List<MedicationLog>> =
         dao.observeLogsOf(medicationId).map { list -> list.map { it.toDomain() } }
 
-    /** 搜索过滤（纯内存，数据量小）：命中名称 / 通用名 / 商品名 / 病症用途任一。 */
+    /** 搜索过滤（纯内存，数据量小）：命中名称 / 通用名 / 用途 / 用量任一。 */
     fun filterBox(entries: List<MedBoxEntry>, query: String): List<MedBoxEntry> {
         val q = query.trim()
         if (q.isEmpty()) return entries
         return entries.filter { e ->
-            listOf(e.medication.name, e.medication.genericName, e.medication.brandName, e.medication.usageDesc)
+            listOf(e.medication.name, e.medication.genericName, e.medication.usageDesc, e.medication.dosage)
                 .any { it.contains(q, ignoreCase = true) }
         }
     }
 
     // ---- 药物与批次 ----
 
-    suspend fun saveMedication(id: Long, name: String, genericName: String, brandName: String, usageDesc: String, dosageForm: String, note: String): Long =
+    suspend fun saveMedication(id: Long, name: String, genericName: String, usageDesc: String, dosage: String, dosageForm: String, note: String): Long =
         withContext(Dispatchers.IO) {
             if (id > 0) {
                 val old = dao.getMedicationById(id) ?: return@withContext id
-                dao.updateMedication(old.copy(name = name.trim(), genericName = genericName.trim(), brandName = brandName.trim(), usageDesc = usageDesc.trim(), dosageForm = dosageForm, note = note.trim(), updatedAt = System.currentTimeMillis()))
+                dao.updateMedication(old.copy(name = name.trim(), genericName = genericName.trim(), usageDesc = usageDesc.trim(), dosage = dosage.trim(), dosageForm = dosageForm, note = note.trim(), updatedAt = System.currentTimeMillis()))
                 id
             } else {
-                dao.insertMedication(MedicationEntity(name = name.trim(), genericName = genericName.trim(), brandName = brandName.trim(), usageDesc = usageDesc.trim(), dosageForm = dosageForm, note = note.trim()))
+                dao.insertMedication(MedicationEntity(name = name.trim(), genericName = genericName.trim(), usageDesc = usageDesc.trim(), dosage = dosage.trim(), dosageForm = dosageForm, note = note.trim()))
             }
         }
 

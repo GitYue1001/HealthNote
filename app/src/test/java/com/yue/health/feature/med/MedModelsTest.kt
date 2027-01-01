@@ -244,6 +244,38 @@ class MedModelsTest {
         assertTrue(matchAllergens(listOf("", "", "", ""), listOf("青霉素")).isEmpty())
     }
 
+    // ---- medicationSummary（1.18.0：列表 / 详情副标题显示 用途 · 用量，不显示剂型） ----
+
+    @Test
+    fun medicationSummary_bothBlank_returnsEmpty() {
+        assertEquals("", medicationSummary("", ""))
+        assertEquals("", medicationSummary("   ", "\t"))
+    }
+
+    @Test
+    fun medicationSummary_onlyUsage_showsUsage() {
+        assertEquals("细菌感染", medicationSummary("细菌感染", ""))
+    }
+
+    @Test
+    fun medicationSummary_onlyDosage_showsDosage() {
+        assertEquals("每次 1 粒，每日 3 次", medicationSummary("", "每次 1 粒，每日 3 次"))
+    }
+
+    @Test
+    fun medicationSummary_both_joinedWithDot() {
+        assertEquals("细菌感染 · 每次 1 粒，每日 3 次", medicationSummary("细菌感染", "每次 1 粒，每日 3 次"))
+    }
+
+    @Test
+    fun medicationSummary_trimsAndIgnoresDosageForm() {
+        val med = Medication(
+            id = 1, name = "阿莫西林", genericName = "阿莫西林胶囊",
+            usageDesc = " 细菌感染 ", dosage = " 每次 1 粒 ", dosageForm = "胶囊", note = "饭后"
+        )
+        assertEquals("细菌感染 · 每次 1 粒", medicationSummary(med))
+    }
+
     // ---- parseFlexibleDate（1.8.1） ----
 
     @Test

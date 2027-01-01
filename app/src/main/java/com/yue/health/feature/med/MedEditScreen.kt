@@ -57,19 +57,19 @@ fun MedEditScreen(
 
     var name by remember { mutableStateOf("") }
     var genericName by remember { mutableStateOf("") }
-    var brandName by remember { mutableStateOf("") }
     var usageDesc by remember { mutableStateOf("") }
+    var dosage by remember { mutableStateOf("") }
     var dosageForm by remember { mutableStateOf(DOSAGE_FORMS.first()) }
     var note by remember { mutableStateOf("") }
     var loaded by remember { mutableStateOf(medicationId <= 0L) }
     var nameError by remember { mutableStateOf<String?>(null) }
 
-    // 回车顺序：名称(0) → 通用名(1) → 商品名(2) → 病症用途(3) → 备注(4)
+    // 回车顺序：名称(0) → 通用名(1) → 用途(2) → 用量(3) → 备注(4)
     val form = rememberFormFocus()
     val nameForm = form.bindField(0)
     val genericNameForm = form.bindField(1)
-    val brandNameForm = form.bindField(2)
-    val usageDescForm = form.bindField(3)
+    val usageDescForm = form.bindField(2)
+    val dosageFieldForm = form.bindField(3)
     val noteForm = form.bindField(4)
 
     LaunchedEffect(medicationId) {
@@ -85,8 +85,8 @@ fun MedEditScreen(
             uiState.box.firstOrNull { it.medication.id == medicationId }?.let { entry ->
                 name = entry.medication.name
                 genericName = entry.medication.genericName
-                brandName = entry.medication.brandName
                 usageDesc = entry.medication.usageDesc
+                dosage = entry.medication.dosage
                 dosageForm = entry.medication.dosageForm.ifBlank { DOSAGE_FORMS.first() }
                 note = entry.medication.note
                 loaded = true
@@ -95,8 +95,8 @@ fun MedEditScreen(
     }
 
     // 过敏原匹配提示（纯字符串匹配，命中不阻止保存）；任一文本字段非空即参与匹配
-    val hits = if (listOf(name, genericName, brandName, usageDesc).any { it.isNotBlank() }) {
-        matchAllergens(listOf(name, genericName, brandName, usageDesc), allergies.map { it.allergen })
+    val hits = if (listOf(name, genericName, usageDesc).any { it.isNotBlank() }) {
+        matchAllergens(listOf(name, genericName, usageDesc), allergies.map { it.allergen })
     } else emptyList()
 
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
@@ -149,18 +149,18 @@ fun MedEditScreen(
                 keyboardActions = formImeActions(genericNameForm)
             )
             OutlinedTextField(
-                value = brandName, onValueChange = { brandName = it },
-                label = { Text("商品名（可选）") }, singleLine = true,
-                modifier = Modifier.fillMaxWidth().formField(brandNameForm),
-                keyboardOptions = formImeOptions(brandNameForm),
-                keyboardActions = formImeActions(brandNameForm)
-            )
-            OutlinedTextField(
                 value = usageDesc, onValueChange = { usageDesc = it },
-                label = { Text("病症用途（可选，如「细菌感染」）") }, singleLine = true,
+                label = { Text("用途（可选，如「细菌感染」）") }, singleLine = true,
                 modifier = Modifier.fillMaxWidth().formField(usageDescForm),
                 keyboardOptions = formImeOptions(usageDescForm),
                 keyboardActions = formImeActions(usageDescForm)
+            )
+            OutlinedTextField(
+                value = dosage, onValueChange = { dosage = it },
+                label = { Text("用量（可选，如「每次 1 粒，每日 3 次」）") }, singleLine = true,
+                modifier = Modifier.fillMaxWidth().formField(dosageFieldForm),
+                keyboardOptions = formImeOptions(dosageFieldForm),
+                keyboardActions = formImeActions(dosageFieldForm)
             )
             Text("剂型", style = MaterialTheme.typography.labelLarge, color = scheme.onSurfaceVariant)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -192,7 +192,7 @@ fun MedEditScreen(
                 if (name.isBlank()) {
                     nameError = "请填写药物名称"
                 } else {
-                    vm.saveMedication(medicationId, name, genericName, brandName, usageDesc, dosageForm, note) { savedId ->
+                    vm.saveMedication(medicationId, name, genericName, usageDesc, dosage, dosageForm, note) { savedId ->
                         // 新增药品保存后跳详情页（编辑已有药品保持原样返回）
                         if (medicationId <= 0L) onSaved(savedId) else onBack()
                     }

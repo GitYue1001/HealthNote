@@ -233,7 +233,7 @@ HealthNote/
 | `HealthApp.kt` | `Application`：懒加载 Room `HealthDatabase` 与 `SettingsStore`；启动时调度药品提醒；初始化 `WebDavSync`，监听 12 张业务表的 Room 失效通知以触发「修改后自动上传」 |
 | `MainActivity.kt` | 单 Activity（`FragmentActivity`，为 BiometricPrompt）；edge-to-edge；`HealthTheme` 包住 `AppRoot`；应用锁覆层 `LockScreen` 与根级 `BackHandler`；`onStop` 上锁；处理 `open_cycle_tab` 深链 |
 | `AppRoot.kt` | 5 个 Tab 枚举 `HealthTab`（身体 / 经期 / 眼镜 / 体检 / 药品，各自强调色与图标）+ `NavHost` + 设置路由；收集 `navBarConfig` 决定底栏顺序与显隐；启动停在第一个可见标签；当前标签被隐藏时返回自动切换 |
-| `core/db/` | Room 实体 `Entities.kt`（14 个实体）、`Daos.kt`、预设字段 `BodyPreset.kt`、`HealthDatabase.kt`（`health.db`，v7，`exportSchema = false`，迁移 1→7，预设字段 seed 回调） |
+| `core/db/` | Room 实体 `Entities.kt`（14 个实体）、`Daos.kt`、预设字段 `BodyPreset.kt`、`HealthDatabase.kt`（`health.db`，v8，`exportSchema = false`，迁移 1→8，预设字段 seed 回调） |
 | `core/data/` | `SettingsStore.kt`（DataStore `health_prefs`：步数目标、`reminderFiredFor`、药品提醒、WebDAV 地址 / 用户名 / 密码密文 / 目录 / UA / 自动上传 / 上次同步 / 最近错误、本机最后修改时间、底栏 `nav_bar_order` / `nav_bar_hidden`）；`NavBarConfig.kt`（底栏顺序 / 显隐纯函数，至少保留 1 个可见） |
 | `core/design/` | `Color` / `Type` / `Theme` / `Components`（卡片、墨色胶囊按钮）/ `Inputs`（时间选择、chip、步进器）/ `HealthTopBar`（统一顶栏与设置齿轮）/ `FormFocus`（多输入框回车「下一项」与键盘避让）/ `CalendarDatePicker`（自绘月历弹窗）/ `MonthPicker`（全屏月份选择） |
 | `feature/cycle/` | `CyclePredictor`（CAL-1 预测纯函数）、`CycleMarkPlanner`（选中日期 → 标记开始 / 标记结束 / 取消标记 / 置灰）、`ReminderTimeResolver`（提醒时间纯函数）、`ReminderScheduler`（`AlarmManager.setAndAllowWhileIdle`、通知渠道 `period_reminder`、`ReminderReceiver`、`ReminderBootReceiver`）、`CycleRepository` / `CycleViewModel` 及页面 |
@@ -253,7 +253,7 @@ HealthNote/
 
 | 数据 | 位置（以正式版为例） | 说明 |
 |---|---|---|
-| 业务数据库 | `/data/data/com.yue.health/databases/health.db`（含 `-wal` / `-shm`） | Room v7，14 个实体：`period_record`、`cycle_settings`、`body_field`、`body_value`、`refraction_exam`、`glasses`、`t_lab_report`、`t_lab_indicator`、`t_indicator_dict`、`t_unit_conv`、`t_medication`、`t_medication_batch`、`t_allergy_record`、`t_medication_log`；明文 SQLite（未加密） |
+| 业务数据库 | `/data/data/com.yue.health/databases/health.db`（含 `-wal` / `-shm`） | Room v8，14 个实体：`period_record`、`cycle_settings`、`body_field`、`body_value`、`refraction_exam`、`glasses`、`t_lab_report`、`t_lab_indicator`、`t_indicator_dict`、`t_unit_conv`、`t_medication`、`t_medication_batch`、`t_allergy_record`、`t_medication_log`；明文 SQLite（未加密） |
 | 轻量偏好 | `files/datastore/health_prefs.preferences_pb` | `SettingsStore`（提醒、药品提醒、WebDAV 配置、底栏配置等） |
 | 应用锁状态 | `files/datastore/app_lock.preferences_pb` | `AppLockStore`（开关、PIN 密文、失败次数、冷却截止） |
 | 加密体检 PDF | `files/lab_reports/*.enc` | AndroidKeyStore 别名 `healthnote_lab_pdf` 的 AES-256-GCM 加密；查看时解密到 `cacheDir` 临时文件、用完即删 |
