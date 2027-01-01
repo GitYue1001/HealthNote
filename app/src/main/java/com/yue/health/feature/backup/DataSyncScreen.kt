@@ -121,26 +121,6 @@ fun DataSyncScreen(onBack: () -> Unit) {
         if (uri != null) pendingZip = uri
     }
 
-    /** 保存 WebDAV 设置弹窗的输入；密码留空表示不修改已有密文。地址非法返回 null。 */
-    suspend fun saveConfig(
-        rawUrl: String, rawUser: String, passwordInput: String, rawDir: String, rawUa: String
-    ): WebDavConfig? {
-        val trimmedUrl = rawUrl.trim().trimEnd('/')
-        if (trimmedUrl.isEmpty()) return null
-        if (!trimmedUrl.startsWith("http://") && !trimmedUrl.startsWith("https://")) return null
-        val cipher = if (passwordInput.isNotEmpty()) SecretCrypto.encrypt(passwordInput) else null
-        val cleanedUser = rawUser.trim()
-        val cleanedDir = rawDir.trim().trim('/').ifBlank { SettingsStore.DEFAULT_WEBDAV_DIR }
-        val cleanedUa = rawUa.trim()
-        store.setWebDavConfig(trimmedUrl, cleanedUser, cipher, cleanedDir, store.isWebDavAutoUpload(), cleanedUa)
-        url = trimmedUrl
-        user = cleanedUser
-        dir = cleanedDir
-        ua = cleanedUa
-        if (cipher != null) passwordSaved = true
-        return WebDavConfig(trimmedUrl, cleanedUser, WebDavSync.storedPassword(store), cleanedDir, cleanedUa)
-    }
-
     suspend fun currentConfig(): WebDavConfig? {
         val trimmedUrl = url.trim().trimEnd('/')
         if (trimmedUrl.isEmpty()) return null
@@ -347,12 +327,22 @@ fun DataSyncScreen(onBack: () -> Unit) {
             onSaveAndTest = { rawUrl, rawUser, password, rawDir, rawUa ->
                 showSettings = false
                 launchOp {
-                    val cfg = saveConfig(rawUrl, rawUser, password, rawDir, rawUa)
-                    if (cfg == null) {
+                    val res = WebDavSync.saveConfig(rawUrl, rawUser, password, rawDir, rawUa)
+                    if (res == null) {
                         showResult(false, "请填写以 http:// 或 https:// 开头的 WebDAV 服务器地址")
                     } else {
+                        url = res.config.baseUrl
+                        user = res.config.username
+                        dir = res.config.dir
+                        ua = res.config.userAgent
+                        passwordSaved = store.getWebDavPasswordCipherOnce().isNotBlank()
                         try {
-                            showResult(true, withContext(Dispatchers.IO) { WebDavClient(cfg).testConnection() })
+                            val tested = withContext(Dispatchers.IO) { WebDavClient(res.config).testConnection() }
+                            showResult(
+                                true,
+                                if (res.targetChanged) "$tested；已更换同步位置，同步状态已重置，请点「立即同步」重新建立同步"
+                                else tested
+                            )
                         } catch (e: Exception) {
                             showResult(false, "测试连接失败：${e.message ?: e.javaClass.simpleName}")
                         }
@@ -375,7 +365,7 @@ fun DataSyncScreen(onBack: () -> Unit) {
                     TextButton(enabled = !busy, onClick = {
                         pendingZip = null
                         launchOp {
-                            showImportResult(repo.importZipFrom(uri))
+                            showImportResult(WebDavSync.withLocalRestore { repo.importZipFrom(uri) })
                         }
                     }) { Text("覆盖恢复") }
                 },

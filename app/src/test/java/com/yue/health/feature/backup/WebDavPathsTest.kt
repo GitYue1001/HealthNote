@@ -36,6 +36,22 @@ class WebDavPathsTest {
     }
 
     @Test
+    fun tempFileUrl_is_same_dir_with_uploading_name() {
+        val cfg = WebDavConfig("https://nas.example.com/dav", "u", "p", "HealthNote")
+        assertEquals(
+            "https://nas.example.com/dav/HealthNote/healthnote-backup.uploading.zip",
+            WebDavPaths.tempFileUrl(cfg)
+        )
+    }
+
+    @Test
+    fun tempFile_keeps_zip_extension_for_upload_whitelist() {
+        assertTrue(WebDavPaths.TEMP_FILE_NAME.endsWith(".zip"))
+        assertTrue(WebDavPaths.TEMP_FILE_NAME != WebDavPaths.FILE_NAME)
+        assertTrue(WebDavPaths.FILE_NAME.endsWith(".zip"))
+    }
+
+    @Test
     fun dirUrls_lists_each_nested_segment() {
         val cfg = WebDavConfig("https://nas.example.com/dav", "u", "p", "apps/healthnote")
         assertEquals(

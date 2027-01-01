@@ -4,7 +4,7 @@
 
 > **在全新电脑上克隆仓库接手维护？** 先读 [`docs/MAINTAINER_GUIDE.md`](docs/MAINTAINER_GUIDE.md)：环境安装、签名密钥配置、构建 / 运行 / 测试、配置与密钥、目录与模块职责、数据与外部依赖、发版流程、排查表、已知限制与「待补充」事项。
 
-- 包名：`com.yue.health`　应用名：健康手记　当前版本：1.17.1（versionCode 34）
+- 包名：`com.yue.health`　应用名：健康手记　当前版本：1.17.2（versionCode 35）
 - 技术栈：Kotlin 2.4.21 / Jetpack Compose Material 3 / Navigation Compose / Room 2.8.5（KSP）/ DataStore Preferences
 - AGP 9.5.3 + Gradle 9.9.3，minSdk 26 / targetSdk 37 / compileSdk 37.1
 - Manifest 自 1.10.0 起申请 `INTERNET` 与 `ACCESS_NETWORK_STATE`（仅用于用户主动配置的 WebDAV 同步与备份导出/导入）；数据默认只在本机，备份压缩包 / 远端文件均为明文
@@ -24,11 +24,11 @@ export PATH="$JAVA_HOME/bin:$PATH"
 ```
 
 APK 按版本号自动命名（版本号唯一来源 `app/build.gradle.kts` 的 `appVersionName`）：
-- 实机测试 / 分发：`app/build/outputs/apk/release/HealthNote-<versionName>-android.apk`（当前 `HealthNote-1.17.1-android.apk`；R8 混淆 + 资源压缩 + 仅保留中文语言与非运行期元数据裁剪，约 2.35MB；PDFBox 为 `compileOnly` 不打包，恢复解析功能时改回 `implementation`；**1.15.1 起用专用 release keystore 签名**（`CN=HealthNote`，证书 SHA-256 `86:9A:02:D0:BA:2E:87:AD:8E:F3:E1:42:E5:95:D5:E4:68:D3:87:A1:09:A1:12:C5:04:B1:A8:FE:BD:9E:84:41`），密钥在仓库外 `HealthNote-keys/`、路径与口令只写在本机 `local.properties`（gitignore），缺配置时构建直接失败；debug 与 release 同签名，可互相覆盖安装且保留数据。旧调试签名版本升级见 `CHANGELOG.md` 1.15.1 首次迁移说明）。
-- **验收共存测试版（staging，每次验收必交）**：`app/build/outputs/apk/staging/HealthNote-<versionName>-android-test.apk`（当前 `HealthNote-1.17.1-android-test.apk`）；包名 `com.yue.health.test`、应用名「健康手记（测试）」、版本名带 `-test`，与正式版同专用 release 签名、同 R8 混淆 / 资源压缩，可与正式版同时安装且数据互不影响。
+- 实机测试 / 分发：`app/build/outputs/apk/release/HealthNote-<versionName>-android.apk`（当前 `HealthNote-1.17.2-android.apk`；R8 混淆 + 资源压缩 + 仅保留中文语言与非运行期元数据裁剪，约 2.35MB；PDFBox 为 `compileOnly` 不打包，恢复解析功能时改回 `implementation`；**1.15.1 起用专用 release keystore 签名**（`CN=HealthNote`，证书 SHA-256 `86:9A:02:D0:BA:2E:87:AD:8E:F3:E1:42:E5:95:D5:E4:68:D3:87:A1:09:A1:12:C5:04:B1:A8:FE:BD:9E:84:41`），密钥在仓库外 `HealthNote-keys/`、路径与口令只写在本机 `local.properties`（gitignore），缺配置时构建直接失败；debug 与 release 同签名，可互相覆盖安装且保留数据。旧调试签名版本升级见 `CHANGELOG.md` 1.15.1 首次迁移说明）。
+- **验收共存测试版（staging，每次验收必交）**：`app/build/outputs/apk/staging/HealthNote-<versionName>-android-test.apk`（当前 `HealthNote-1.17.2-android-test.apk`）；包名 `com.yue.health.test`、应用名「健康手记（测试）」、版本名带 `-test`，与正式版同专用 release 签名、同 R8 混淆 / 资源压缩，可与正式版同时安装且数据互不影响。
 - 开发调试：`app/build/outputs/apk/debug/HealthNote-<versionName>-android-debug.apk`（约 22MB，未混淆、含 Compose 调试工具，仅用于模拟器/开发）。
 
-每次交付 `versionCode` +1，`versionName` 按 SemVer 递增并同步 `CHANGELOG.md`；当前 248 条 JVM 单测基线只增不减。完整流程见 [`docs/CONVENTIONS.md`](docs/CONVENTIONS.md)。
+每次交付 `versionCode` +1，`versionName` 按 SemVer 递增并同步 `CHANGELOG.md`；当前 273 条 JVM 单测基线只增不减。完整流程见 [`docs/CONVENTIONS.md`](docs/CONVENTIONS.md)。
 
 **自动发版**：推 `v<versionName>` tag 后，GitHub Actions（`.github/workflows/release.yml`）自动跑单测、用专用 release 密钥构建并校验 APK、从 `CHANGELOG.md` 对应段生成正文创建 GitHub Release 并附 APK；需仓库 Secrets `RELEASE_KEYSTORE_BASE64` / `RELEASE_KEYSTORE_PASSWORD` / `RELEASE_KEY_ALIAS` / `RELEASE_KEY_PASSWORD`。
 
@@ -38,7 +38,7 @@ APK 按版本号自动命名（版本号唯一来源 `app/build.gradle.kts` 的 
 
 - **四步闭环**：先出方案 + 最终效果 → 确认后改代码 → 改完构建/单测/模拟器验证并交 APK，不主动提交 → 用户说「提交」才 commit、说「推送」才 push。
 - **每次改动提供 release APK + 可共存 staging 测试版 APK**（无改动给最新版）；APK 带版本号命名。
-- **单测只增不减**（基线 248 条），纯函数改动必须补 JVM 单测。
+- **单测只增不减**（基线 273 条），纯函数改动必须补 JVM 单测。
 - **模拟器写数据前备份、验后还原**（`db-backups/`，md5 核对），不清除测试数据；adb 固定 `-s emulator-5554`；截图用 `screencap + pull`。
 - **一个需求一个提交**，提交前跑通 `:app:testDebugUnitTest :app:assembleRelease`，提交信息中文。
 - **文档同批同步**：README、方案文档（`docs/` 与上级目录两份）、`preview/`、`CHANGELOG.md`、开发日志。
@@ -109,8 +109,9 @@ app/src/main/java/com/yue/health/
     BackupJson.kt               backup.json 编解码（format=healthnote-backup, formatVersion=1）
     BackupRepository.kt         压缩包导出/覆盖恢复（PDF 重新加密落盘 + 清理旧文件）
     SecretCrypto.kt             Keystore AES-256-GCM 加密 WebDAV 密码密文
-    WebDavClient.kt             HttpURLConnection + Basic Auth（PROPFIND/HEAD/MKCOL/PUT/GET）；自定义 User-Agent（留空默认 HealthNote/1.10，WebDavUserAgents 提供 Zotero/8.0 预设）
-    WebDavSync.kt               立即同步 / 冲突判定 / 修改后 3 秒自动上传 / 下载期间暂停监听
+    WebDavClient.kt             OkHttp + Basic Auth（PROPFIND/HEAD/MKCOL/PUT/MOVE/DELETE/GET；Android 自带 HttpURLConnection 拒绝 PROPFIND/MKCOL/MOVE，v1.17.2 起改用 OkHttp）；原子上传（PUT 临时文件 + MOVE 覆盖，不支持 MOVE 时降级直传）；自定义 User-Agent（留空默认 HealthNote/1.10，WebDavUserAgents 提供 Zotero/8.0 预设）
+    WebDavSyncPolicy.kt         同步决策纯函数（targetKey 目标归一化、立即同步决策 decide、自动上传闸门 decideAutoUpload、基线归属校验、冲突文案）
+    WebDavSync.kt               同步控制器：配置保存（换位置重置基线 / 换主机清旧密码）/ 立即同步 / 冲突判定 / 自动上传（与手动共用互斥锁，上传前查云端变化）/ 本机恢复期间暂停监听与基线作废
     DataSyncScreen.kt           「设置 → 数据与同步」界面；「WebDAV 设置」弹窗（服务器地址/用户名/密码/远程目录/UA + Zotero 8 按钮 + 保存并测试连接）
   feature/settings/             设置页（注：Inputs 等共享组件在 core/design；1.10.0 新增「数据与同步」卡片；1.17.0 新增「导航栏」卡片）；NavBarSettingsScreen.kt 底栏导航设置页（手柄拖动排序 + 显示开关 + 恢复默认）
 
@@ -133,4 +134,4 @@ app/src/main/java/com/yue/health/
 | M5 体检报告 PDF 模块 | ✅ 1.6.0 起提供导入加密 / 内置查看；1.7.0 起改为归档模式：按体检日期排序、纯 PDF 浏览、双栏 PDF 对比（对比文件自选、每栏可更换）、报告卡片可编辑。识别解析入口已关闭，存量代码与数据保留；累计 159 个 JVM 单测 |
 | M6 药品与过敏模块 | ✅ 1.8.0：药物 / 批次分离、药箱按有效期分组、WorkManager 每日临期 / 过期提醒（总开关 + 提前天数可配）、过敏记录（重度置顶、录入药物时过敏原提示）、可选用药日志；底栏 5 Tab；累计 210 个 JVM 单测 |
 | M7 打磨 + 导出备份 + 应用锁 | 应用锁 ✅ 1.9.0（4 位 PIN、Keystore 加密存储、离开即锁、可选生物识别、5 次错误 30 秒冷却；默认关闭由用户开启；未做防截屏）；1.9.1 修复 SAF 导入闪退（fragment 1.9.2 / biometric 1.4.0）、生物识别失败 3 次回退 PIN、锁屏遮挡弹窗；1.9.2 体检卡片主标题改为体检日期、小字显示机构/页数/备注，修复快速切出返回偶发不弹生物识别 |
-| M8 导出导入 + WebDAV 同步 | ✅ 1.10.0：备份压缩包（backup.json + 解密后的 PDF，明文）导出与覆盖恢复；WebDAV 同步（保存并测试连接 / 上传 / 从云端恢复 / 立即同步冲突二选一 / 修改后 3 秒自动上传默认开启；密码 Keystore AES-GCM 加密存储；备份内容暂不加密）。1.11.0：移除 Excel 导入导出；身体记录拆单项/全部弹层，经期记录卡（最近 2 条）与设置齿轮、五页顶栏齿轮统一；1.12.0：多输入框表单回车「下一项」跳转（最后一项收起键盘，备注多行框同样生效），BMI 状态标签与正常范围；1.12.1：修复表单输入框被键盘遮挡（滚动容器 imePadding 移到 verticalScroll 之前）；1.12.2：身体趋势页「＋ 记录一次」按钮上移到趋势图下方，补录经期后可按实际时长延长结束日（距开始日不足 15 天时改为延长而非另起一次）；1.13.0：新增药品保存后直接进详情、新增批次数量默认 1、眼镜新增镜框尺寸（宽□鼻梁宽-镜腿长，DB v7）；1.14.0：眼镜主页两卡整卡点击进对应记录页（无记录直接新增）、去掉卡片「编辑/查看」与主页「验光记录/眼镜记录」入口、三个记录页新增按钮置顶、经期主页精简为整卡记录入口；1.15.0：压缩 APK 体积（PDFBox 改为 compileOnly 不打包、仅保留中文资源与非必要元数据裁剪，8.21MB → 2.35MB）；1.15.1：切换专用 release 签名密钥（debug 与 release 同签名，旧 1.15.0 及更早版本需备份后卸载重装一次）；1.16.0：WebDAV 服务器设置收进「WebDAV 设置」弹窗，新增自定义 UA 与「Zotero 8」一键填入（`Zotero/8.0`）；1.17.0：底栏标签顺序可自定义与隐藏（设置 → 导航栏，拖动排序、开关隐藏、至少保留 1 个、恢复默认）；1.17.1：进行中经期选中开始日改为「取消标记」（直接删除该条进行中记录）；累计 248 个 JVM 单测 |
+| M8 导出导入 + WebDAV 同步 | ✅ 1.10.0：备份压缩包（backup.json + 解密后的 PDF，明文）导出与覆盖恢复；WebDAV 同步（保存并测试连接 / 上传 / 从云端恢复 / 立即同步冲突二选一 / 修改后 3 秒自动上传默认开启；密码 Keystore AES-GCM 加密存储；备份内容暂不加密）。1.11.0：移除 Excel 导入导出；身体记录拆单项/全部弹层，经期记录卡（最近 2 条）与设置齿轮、五页顶栏齿轮统一；1.12.0：多输入框表单回车「下一项」跳转（最后一项收起键盘，备注多行框同样生效），BMI 状态标签与正常范围；1.12.1：修复表单输入框被键盘遮挡（滚动容器 imePadding 移到 verticalScroll 之前）；1.12.2：身体趋势页「＋ 记录一次」按钮上移到趋势图下方，补录经期后可按实际时长延长结束日（距开始日不足 15 天时改为延长而非另起一次）；1.13.0：新增药品保存后直接进详情、新增批次数量默认 1、眼镜新增镜框尺寸（宽□鼻梁宽-镜腿长，DB v7）；1.14.0：眼镜主页两卡整卡点击进对应记录页（无记录直接新增）、去掉卡片「编辑/查看」与主页「验光记录/眼镜记录」入口、三个记录页新增按钮置顶、经期主页精简为整卡记录入口；1.15.0：压缩 APK 体积（PDFBox 改为 compileOnly 不打包、仅保留中文资源与非必要元数据裁剪，8.21MB → 2.35MB）；1.15.1：切换专用 release 签名密钥（debug 与 release 同签名，旧 1.15.0 及更早版本需备份后卸载重装一次）；1.16.0：WebDAV 服务器设置收进「WebDAV 设置」弹窗，新增自定义 UA 与「Zotero 8」一键填入（`Zotero/8.0`）；1.17.0：底栏标签顺序可自定义与隐藏（设置 → 导航栏，拖动排序、开关隐藏、至少保留 1 个、恢复默认）；1.17.1：进行中经期选中开始日改为「取消标记」（直接删除该条进行中记录）；1.17.2：WebDAV 同步安全修复（同步基线与同步位置绑定、换位置重置基线后冲突二选一、自动上传与手动同步共用互斥锁并先查云端变化、原子上传 PUT 临时文件 + MOVE、恢复本机备份后作废基线并重排经期提醒、换服务器主机且密码留空时清旧密码、临时文件保留 .zip 后缀并兼容仅允许上传 .zip 的网盘），累计 273 个 JVM 单测 |

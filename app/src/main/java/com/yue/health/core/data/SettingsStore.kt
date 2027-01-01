@@ -13,6 +13,22 @@ import kotlinx.coroutines.flow.map
 
 private val Context.prefsDataStore by preferencesDataStore(name = "health_prefs")
 
+/** WebDAV 配置与同步基线的一次性快照（单次读取，保证配置与基线来自同一时刻）。 */
+data class WebDavState(
+    val url: String,
+    val user: String,
+    val passwordCipher: String,
+    val dir: String,
+    val ua: String,
+    val autoUpload: Boolean,
+    val lastSyncAt: Long,
+    val remoteSig: String,
+    /** 基线所属的同步目标（v1.17.2 起；空串表示升级前留下的归属不明基线）。 */
+    val syncTarget: String,
+    val lastError: String,
+    val lastLocalChangeAt: Long
+)
+
 /**
  * 轻量偏好（DataStore）：不随业务表变化的小状态。
  * 周期与提醒设置存在 Room 的 cycle_settings 单行表里，不在这里。
@@ -71,6 +87,24 @@ class SettingsStore(context: Context) {
     suspend fun getWebDavLastSyncAtOnce(): Long = appContext.prefsDataStore.data.first()[WEBDAV_LAST_SYNC_AT] ?: 0L
     suspend fun getLastLocalChangeAt(): Long = appContext.prefsDataStore.data.first()[LAST_LOCAL_CHANGE_AT] ?: 0L
 
+    suspend fun getWebDavState(): WebDavState {
+        val prefs = appContext.prefsDataStore.data.first()
+        return WebDavState(
+            url = prefs[WEBDAV_URL] ?: "",
+            user = prefs[WEBDAV_USER] ?: "",
+            passwordCipher = prefs[WEBDAV_PASSWORD_CIPHER] ?: "",
+            dir = prefs[WEBDAV_DIR] ?: DEFAULT_WEBDAV_DIR,
+            ua = prefs[WEBDAV_UA] ?: "",
+            autoUpload = prefs[WEBDAV_AUTO_UPLOAD] ?: true,
+            lastSyncAt = prefs[WEBDAV_LAST_SYNC_AT] ?: 0L,
+            remoteSig = prefs[WEBDAV_REMOTE_SIG] ?: "",
+            syncTarget = prefs[WEBDAV_SYNC_TARGET] ?: "",
+            lastError = prefs[WEBDAV_LAST_ERROR] ?: "",
+            lastLocalChangeAt = prefs[LAST_LOCAL_CHANGE_AT] ?: 0L
+        )
+    }
+
+    /** 写入同步配置；passwordCipher 为 null 表示保持原密码密文不变。 */
     suspend fun setWebDavConfig(url: String, user: String, passwordCipher: String?, dir: String, autoUpload: Boolean, ua: String = "") {
         appContext.prefsDataStore.edit { prefs ->
             prefs[WEBDAV_URL] = url
@@ -82,14 +116,34 @@ class SettingsStore(context: Context) {
         }
     }
 
+    /** 作废旧同步基线：整体恢复本机数据后调用，下次同步重新判断（保留旧目标时用于区分「已更换同步位置」）。 */
+    suspend fun resetWebDavBaseline(keepTarget: String? = null) {
+        appContext.prefsDataStore.edit { prefs ->
+            prefs.remove(WEBDAV_LAST_SYNC_AT)
+            prefs.remove(WEBDAV_REMOTE_SIG)
+            prefs.remove(WEBDAV_LAST_ERROR)
+            if (keepTarget != null) {
+                prefs[WEBDAV_SYNC_TARGET] = keepTarget
+            } else {
+                prefs.remove(WEBDAV_SYNC_TARGET)
+            }
+        }
+    }
+
+    /** 丢弃已保存的 WebDAV 密码（更换服务器时避免把旧密码发给新主机）。 */
+    suspend fun clearWebDavPassword() {
+        appContext.prefsDataStore.edit { it.remove(WEBDAV_PASSWORD_CIPHER) }
+    }
+
     suspend fun setWebDavAutoUpload(enabled: Boolean) {
         appContext.prefsDataStore.edit { it[WEBDAV_AUTO_UPLOAD] = enabled }
     }
 
-    suspend fun setWebDavLastSync(at: Long, remoteSig: String) {
+    suspend fun setWebDavLastSync(at: Long, remoteSig: String, targetKey: String) {
         appContext.prefsDataStore.edit {
             it[WEBDAV_LAST_SYNC_AT] = at
             it[WEBDAV_REMOTE_SIG] = remoteSig
+            it[WEBDAV_SYNC_TARGET] = targetKey
             it[WEBDAV_LAST_ERROR] = ""
         }
     }
@@ -132,6 +186,7 @@ class SettingsStore(context: Context) {
         private val WEBDAV_AUTO_UPLOAD = booleanPreferencesKey("webdav_auto_upload")
         private val WEBDAV_LAST_SYNC_AT = longPreferencesKey("webdav_last_sync_at")
         private val WEBDAV_REMOTE_SIG = stringPreferencesKey("webdav_remote_sig")
+        private val WEBDAV_SYNC_TARGET = stringPreferencesKey("webdav_sync_target")
         private val WEBDAV_LAST_ERROR = stringPreferencesKey("webdav_last_error")
         private val LAST_LOCAL_CHANGE_AT = longPreferencesKey("last_local_change_at")
         private val NAV_BAR_ORDER = stringPreferencesKey("nav_bar_order")

@@ -8,7 +8,7 @@ plugins {
 }
 
 /** 版本号唯一来源：每次交付 versionCode +1，versionName 按 SemVer 递增。 */
-val appVersionName = "1.17.1"
+val appVersionName = "1.17.2"
 
 // 专用 release 签名密钥：路径与口令只放本机 local.properties（gitignore），不进仓库。
 val localSigningProps = Properties().apply {
@@ -31,7 +31,7 @@ android {
         applicationId = "com.yue.health"
         minSdk = 26
         targetSdk = 37
-        versionCode = 34
+        versionCode = 35
         versionName = appVersionName
     }
 
@@ -157,6 +157,9 @@ dependencies {
     ksp("androidx.room:room-compiler:2.8.5")
 
     implementation("androidx.datastore:datastore-preferences:1.3.0")
+
+    // WebDAV 客户端（v1.17.2）：Android 自带 HttpURLConnection 拒绝 PROPFIND / MKCOL / MOVE，改用 OkHttp 以支持原子上传
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
 
     // 药品有效期提醒：每日一次本地检查（无常驻服务）
     implementation("androidx.work:work-runtime-ktx:2.10.0")

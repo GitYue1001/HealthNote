@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import androidx.room.withTransaction
 import com.yue.health.HealthApp
+import com.yue.health.feature.cycle.ReminderScheduler
 import com.yue.health.feature.lab.PdfVault
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -189,6 +190,11 @@ class BackupRepository(context: Context) {
             val newSnapshot = data.snapshot.copy(labReports = restoredReports)
             replaceAll(newSnapshot)
             cleanupOldPdfFiles(restoredReports.mapNotNull { it.pdfPath.takeIf(String::isNotBlank) }.toSet())
+            // 恢复后经期记录与设置都已整体替换：清掉「已提醒日期」并按新数据重排提醒（v1.17.2）
+            runCatching {
+                app.settingsStore.setReminderFiredFor(null)
+                ReminderScheduler.reschedule(app)
+            }
             val pdfCount = restoredReports.count { it.pdfPath.isNotBlank() }
             BackupResult(true, "已恢复 ${newSnapshot.totalRows()} 条记录、$pdfCount 份 PDF", warnings)
         } catch (e: Exception) {
